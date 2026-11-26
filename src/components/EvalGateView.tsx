@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { TestCase, EvalResult } from '../types';
-import { ShieldCheck, Play, CheckCircle2, XCircle, Clock, Filter } from 'lucide-react';
+import { TestCase, EvalResult, ChatVendor } from '../types';
+import { ShieldCheck, Play, CheckCircle2, XCircle, Clock, Filter, Cpu } from 'lucide-react';
+import { db, auth } from '../lib/firebase';
+import { collection, addDoc } from 'firebase/firestore';
 
 interface EvalGateViewProps {
   testCases: TestCase[];
@@ -11,6 +13,7 @@ export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
   const [results, setResults] = useState<EvalResult[] | null>(null);
   const [summary, setSummary] = useState<{ total: number; passed: number; failed: number; avgLatencyMs: number } | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [vendor, setVendor] = useState<ChatVendor>('gemini');
 
   const handleRunEval = async () => {
     setIsRunning(true);
@@ -18,12 +21,28 @@ export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
       const res = await fetch('/api/eval/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ testCases }),
+        body: JSON.stringify({ testCases, vendor }),
       });
       const data = await res.json();
       if (data.success) {
         setResults(data.results);
         setSummary(data.summary);
+
+        if (auth.currentUser) {
+          try {
+            await addDoc(collection(db, 'evalRuns'), {
+              userId: auth.currentUser.uid,
+              timestamp: new Date().toISOString(),
+              vendor,
+              total: data.summary.total,
+              passed: data.summary.passed,
+              failed: data.summary.failed,
+              avgLatencyMs: data.summary.avgLatencyMs,
+            });
+          } catch (fsErr) {
+            console.error('Failed to save eval run to Firestore:', fsErr);
+          }
+        }
       }
     } catch (err) {
       console.error('Eval run failed:', err);
@@ -45,34 +64,51 @@ export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Automated QA & Red-Team Gate</span>
           </div>
-          <h1 className="text-3xl font-extrabold text-white">Evaluation Suite & Security Probes</h1>
+          <h1 className="text-3xl font-extrabold text-white">Multi-Vendor Evaluation Suite</h1>
           <p className="text-slate-400 text-sm max-w-2xl">
-            Run deterministic RAG grounding assertions and adversarial prompt-injection probes prior to release gating.
+            Run RAG grounding assertions and red-team security probes across Google Gemini, OpenAI, Anthropic, and custom vendors.
           </p>
         </div>
-        <button
-          onClick={handleRunEval}
-          disabled={isRunning}
-          className="px-6 py-3.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-xl transition-colors shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 shrink-0"
-        >
-          <Play className={`w-4 h-4 ${isRunning ? 'animate-spin' : ''}`} />
-          <span>{isRunning ? 'Running Eval Suite...' : 'Run Full Eval Suite'}</span>
-        </button>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
+            <Cpu className="w-4 h-4 text-emerald-400" />
+            <select
+              value={vendor}
+              onChange={(e) => setVendor(e.target.value as ChatVendor)}
+              className="bg-transparent text-xs text-white focus:outline-none cursor-pointer"
+            >
+              <option value="gemini" className="bg-slate-900">Google Gemini</option>
+              <option value="openai" className="bg-slate-900">OpenAI GPT-4o</option>
+              <option value="anthropic" className="bg-slate-900">Anthropic Claude 3.5</option>
+              <option value="custom" className="bg-slate-900">Custom Webhook</option>
+            </select>
+          </div>
+
+          <button
+            onClick={handleRunEval}
+            disabled={isRunning}
+            className="px-6 py-3.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-xl transition-colors shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2"
+          >
+            <Play className={`w-4 h-4 ${isRunning ? 'animate-spin' : ''}`} />
+            <span>{isRunning ? 'Running Eval Suite...' : `Run ${vendor.toUpperCase()} Eval`}</span>
+          </button>
+        </div>
       </div>
 
       {/* Summary Banner if results exist */}
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 bg-slate-900 border border-slate-800 rounded-xl p-6">
           <div className="space-y-1">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Probes</span>
-            <div className="text-2xl font-bold text-white tabular-nums">{summary.total}</div>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Vendor Tested</span>
+            <div className="text-2xl font-bold text-emerald-400 uppercase">{vendor}</div>
           </div>
           <div className="space-y-1">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Passed</span>
-            <div className="text-2xl font-bold text-emerald-400 tabular-nums">{summary.passed}</div>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Passed / Total</span>
+            <div className="text-2xl font-bold text-white tabular-nums">{summary.passed} / {summary.total}</div>
           </div>
           <div className="space-y-1">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Failed</span>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Failed Probes</span>
             <div className="text-2xl font-bold text-rose-400 tabular-nums">{summary.failed}</div>
           </div>
           <div className="space-y-1">

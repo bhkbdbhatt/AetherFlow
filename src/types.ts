@@ -1,5 +1,7 @@
 export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth';
 
+export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
+
 export interface TestCase {
   id: string;
   title: string;
