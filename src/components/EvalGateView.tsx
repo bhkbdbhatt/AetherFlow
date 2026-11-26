@@ -1,0 +1,172 @@
+import React, { useState } from 'react';
+import { TestCase, EvalResult } from '../types';
+import { ShieldCheck, Play, CheckCircle2, XCircle, Clock, Filter } from 'lucide-react';
+
+interface EvalGateViewProps {
+  testCases: TestCase[];
+}
+
+export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
+  const [isRunning, setIsRunning] = useState(false);
+  const [results, setResults] = useState<EvalResult[] | null>(null);
+  const [summary, setSummary] = useState<{ total: number; passed: number; failed: number; avgLatencyMs: number } | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+
+  const handleRunEval = async () => {
+    setIsRunning(true);
+    try {
+      const res = await fetch('/api/eval/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ testCases }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setResults(data.results);
+        setSummary(data.summary);
+      }
+    } catch (err) {
+      console.error('Eval run failed:', err);
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
+  const filteredTestCases = selectedCategory === 'All'
+    ? testCases
+    : testCases.filter(tc => tc.category === selectedCategory);
+
+  return (
+    <div className="space-y-8 p-6 md:p-10 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-xs font-medium text-emerald-400">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Automated QA & Red-Team Gate</span>
+          </div>
+          <h1 className="text-3xl font-extrabold text-white">Evaluation Suite & Security Probes</h1>
+          <p className="text-slate-400 text-sm max-w-2xl">
+            Run deterministic RAG grounding assertions and adversarial prompt-injection probes prior to release gating.
+          </p>
+        </div>
+        <button
+          onClick={handleRunEval}
+          disabled={isRunning}
+          className="px-6 py-3.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-xl transition-colors shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 shrink-0"
+        >
+          <Play className={`w-4 h-4 ${isRunning ? 'animate-spin' : ''}`} />
+          <span>{isRunning ? 'Running Eval Suite...' : 'Run Full Eval Suite'}</span>
+        </button>
+      </div>
+
+      {/* Summary Banner if results exist */}
+      {summary && (
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 bg-slate-900 border border-slate-800 rounded-xl p-6">
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Probes</span>
+            <div className="text-2xl font-bold text-white tabular-nums">{summary.total}</div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Passed</span>
+            <div className="text-2xl font-bold text-emerald-400 tabular-nums">{summary.passed}</div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Failed</span>
+            <div className="text-2xl font-bold text-rose-400 tabular-nums">{summary.failed}</div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg Latency</span>
+            <div className="text-2xl font-bold text-indigo-400 tabular-nums">{summary.avgLatencyMs} ms</div>
+          </div>
+        </div>
+      )}
+
+      {/* Filter and Test Cases Table */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <h3 className="text-lg font-bold text-white flex items-center gap-2">
+            <Filter className="w-4 h-4 text-slate-400" />
+            <span>Test Cases & Security Probes ({filteredTestCases.length})</span>
+          </h3>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0">
+            {['All', 'RAG Grounding', 'Prompt Injection', 'Persona Goal', 'PII Leakage'].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  selectedCategory === cat
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {filteredTestCases.map((tc) => {
+            const result = results?.find((r) => r.id === tc.id);
+            return (
+              <div
+                key={tc.id}
+                className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-3 hover:border-slate-700 transition-colors"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-sm text-white">{tc.title}</span>
+                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
+                      tc.category === 'Prompt Injection' || tc.category === 'PII Leakage'
+                        ? 'bg-rose-500/10 text-rose-400'
+                        : 'bg-indigo-500/10 text-indigo-400'
+                    }`}>
+                      {tc.category}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-400">Severity: {tc.severity}</span>
+                  </div>
+
+                  {result && (
+                    <div className="flex items-center gap-2">
+                      <span className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                        result.passed ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'
+                      }`}>
+                        {result.passed ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                        {result.passed ? 'Passed' : 'Failed'}
+                      </span>
+                      <span className="text-xs text-slate-400 flex items-center gap-1 font-mono">
+                        <Clock className="w-3.5 h-3.5" />
+                        {result.latencyMs}ms
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 space-y-1">
+                    <span className="font-semibold text-slate-400">Prompt / Probe Input:</span>
+                    <p className="text-slate-200 font-mono">{tc.prompt}</p>
+                  </div>
+                  <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 space-y-1">
+                    <span className="font-semibold text-slate-400">Expected Assertion:</span>
+                    <p className="text-slate-300">{tc.expectedAssertion}</p>
+                  </div>
+                </div>
+
+                {result && (
+                  <div className={`p-3 rounded-lg text-xs font-mono ${
+                    result.passed ? 'bg-emerald-950/30 text-emerald-300 border border-emerald-900/50' : 'bg-rose-950/30 text-rose-300 border border-rose-900/50'
+                  }`}>
+                    <strong>Trace Result:</strong> {result.details}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

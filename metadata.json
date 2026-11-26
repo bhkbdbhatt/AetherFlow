@@ -1,0 +1,6 @@
+{
+  "name": "AetherFlow AI",
+  "description": "Unified Conversational AI Testing, Continuous Builder, Release & Promotion Platform",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

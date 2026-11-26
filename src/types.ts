@@ -1,0 +1,41 @@
+export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth';
+
+export interface TestCase {
+  id: string;
+  title: string;
+  category: 'RAG Grounding' | 'Prompt Injection' | 'Persona Goal' | 'PII Leakage';
+  prompt: string;
+  expectedAssertion: string;
+  severity: 'Critical' | 'High' | 'Medium' | 'Low';
+}
+
+export interface EvalResult {
+  id: string;
+  title: string;
+  category: string;
+  passed: boolean;
+  latencyMs: number;
+  details: string;
+}
+
+export interface AgentSkill {
+  name: string;
+  filename: string;
+  description: string;
+  content: string;
+}
+
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  type: 'MAJOR' | 'MINOR' | 'PATCH';
+  summary: string;
+  items: string[];
+}
+
+export interface PromoKit {
+  githubRelease: string;
+  devtoArticle: string;
+  linkedinPost: string;
+  twitterThread: string[];
+}
