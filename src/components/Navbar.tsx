@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ActiveTab, UserRole } from '../types';
-import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-react';
+import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-react';
 import { auth, signOut, onAuthStateChanged, User, db } from '../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { LoginModal } from './LoginModal';
@@ -65,7 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRol
         </div>
 
         {/* Zone 2: 4-5 concise single-line text navigation links */}
-        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-400">
+        <nav className="hidden xl:flex items-center gap-5 text-sm font-medium text-slate-400">
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`transition-colors whitespace-nowrap shrink-0 hover:text-white ${
@@ -109,6 +109,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRol
           >
             <Rocket className="w-4 h-4 text-rose-400" />
             Growth Promoter
+          </button>
+          <button
+            onClick={() => setActiveTab('docs')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
+              activeTab === 'docs' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            <BookOpen className="w-4 h-4 text-sky-400" />
+            Docs Hub
           </button>
         </nav>
 

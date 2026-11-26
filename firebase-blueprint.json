@@ -34,6 +34,14 @@
         "content": { "type": "string", "maxLength": 5000 }
       }
     },
+    "ProjectDocument": {
+      "properties": {
+        "id": { "type": "string", "maxLength": 50 },
+        "title": { "type": "string", "maxLength": 100 },
+        "filename": { "type": "string", "maxLength": 100 },
+        "content": { "type": "string", "maxLength": 10000 }
+      }
+    },
     "EvalRun": {
       "properties": {
         "id": { "type": "string", "maxLength": 100 },
@@ -64,6 +72,10 @@
       "skills/{skillId}": {
         "entity": "AgentSkill",
         "description": "Agent skills and guardrail rules"
+      },
+      "documents/{docId}": {
+        "entity": "ProjectDocument",
+        "description": "Project documentation (PRD, BRD, FRD, Architecture)"
       },
       "evalRuns/{runId}": {
         "entity": "EvalRun",

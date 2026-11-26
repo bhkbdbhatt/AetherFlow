@@ -1,4 +1,4 @@
-export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth';
+export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth' | 'docs';
 
 export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
 
@@ -49,4 +49,11 @@ export interface PromoKit {
   devtoArticle: string;
   linkedinPost: string;
   twitterThread: string[];
+}
+
+export interface ProjectDocument {
+  id: string;
+  title: string;
+  filename: string;
+  content: string;
 }

@@ -14,6 +14,9 @@ service cloud.firestore {
     match /skills/{skillId} {
       allow read, write: if true;
     }
+    match /documents/{docId} {
+      allow read, write: if true;
+    }
     match /evalRuns/{runId} {
       allow read, write: if true;
     }

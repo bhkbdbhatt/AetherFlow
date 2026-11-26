@@ -12,6 +12,7 @@ import { BuilderSandboxView } from './components/BuilderSandboxView';
 import { EvalGateView } from './components/EvalGateView';
 import { ReleaseCaptainView } from './components/ReleaseCaptainView';
 import { GrowthPromoterView } from './components/GrowthPromoterView';
+import { DocsHubView } from './components/DocsHubView';
 import { db } from './lib/firebase';
 import { collection, getDocs, setDoc, doc } from 'firebase/firestore';
 import { testAutomationService } from './services/TestAutomationService';
@@ -110,6 +111,7 @@ export default function App() {
           <ReleaseCaptainView changelog={changelog} onAddChangelog={handleAddChangelog} userRole={userRole} />
         )}
         {activeTab === 'growth' && <GrowthPromoterView promoKit={promoKit} />}
+        {activeTab === 'docs' && <DocsHubView />}
       </main>
     </div>
   );
