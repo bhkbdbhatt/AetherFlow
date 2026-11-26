@@ -1,10 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /evalRuns/{runId} {
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    match /testCases/{testCaseId} {
       allow read, write: if true;
     }
-    match /feedback/{feedbackId} {
+    match /changelogEntries/{entryId} {
+      allow read, write: if true;
+    }
+    match /skills/{skillId} {
+      allow read, write: if true;
+    }
+    match /evalRuns/{runId} {
       allow read, write: if true;
     }
   }

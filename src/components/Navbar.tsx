@@ -1,83 +1,154 @@
-import React from 'react';
-import { ActiveTab } from '../types';
-import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ActiveTab, UserRole } from '../types';
+import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-react';
+import { auth, signOut, onAuthStateChanged, User, db } from '../lib/firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { LoginModal } from './LoginModal';
 
 interface NavbarProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
+  userRole: UserRole;
+  setUserRole: (role: UserRole) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRole, setUserRole }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      if (currentUser) {
+        try {
+          const userDocRef = doc(db, 'users', currentUser.uid);
+          const userDoc = await getDoc(userDocRef);
+          if (userDoc.exists()) {
+            setUserRole(userDoc.data().role as UserRole);
+          } else {
+            const defaultRole: UserRole = 'engineer';
+            await setDoc(userDocRef, {
+              uid: currentUser.uid,
+              email: currentUser.email || '',
+              displayName: currentUser.displayName || currentUser.email?.split('@')[0] || 'User',
+              role: defaultRole,
+            });
+            setUserRole(defaultRole);
+          }
+        } catch (err) {
+          console.error('Error syncing user role:', err);
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, [setUserRole]);
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch (err) {
+      console.error('Sign-out error:', err);
+    }
+  };
+
   return (
-    <header className="flex items-center justify-between gap-8 px-6 py-4 bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
-      {/* Zone 1: Single text element wordmark */}
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-500/30">
-          <Cpu className="w-5 h-5" />
+    <>
+      <header className="flex items-center justify-between gap-8 px-6 py-4 bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
+        {/* Zone 1: Single text element wordmark */}
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-500/30">
+            <Cpu className="w-5 h-5" />
+          </div>
+          <span className="text-lg font-bold tracking-tight text-white whitespace-nowrap">
+            AetherFlow AI
+          </span>
         </div>
-        <span className="text-lg font-bold tracking-tight text-white whitespace-nowrap">
-          AetherFlow AI
-        </span>
-      </div>
 
-      {/* Zone 2: 4-5 concise single-line text navigation links */}
-      <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-400">
-        <button
-          onClick={() => setActiveTab('dashboard')}
-          className={`transition-colors whitespace-nowrap shrink-0 hover:text-white ${
-            activeTab === 'dashboard' ? 'text-white font-semibold' : ''
-          }`}
-        >
-          Dashboard
-        </button>
-        <button
-          onClick={() => setActiveTab('builder')}
-          className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-            activeTab === 'builder' ? 'text-white font-semibold' : ''
-          }`}
-        >
-          <Terminal className="w-4 h-4 text-indigo-400" />
-          Continuous Builder
-        </button>
-        <button
-          onClick={() => setActiveTab('eval')}
-          className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-            activeTab === 'eval' ? 'text-white font-semibold' : ''
-          }`}
-        >
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          QA Eval Gate
-        </button>
-        <button
-          onClick={() => setActiveTab('release')}
-          className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-            activeTab === 'release' ? 'text-white font-semibold' : ''
-          }`}
-        >
-          <GitBranch className="w-4 h-4 text-amber-400" />
-          Release Captain
-        </button>
-        <button
-          onClick={() => setActiveTab('growth')}
-          className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-            activeTab === 'growth' ? 'text-white font-semibold' : ''
-          }`}
-        >
-          <Rocket className="w-4 h-4 text-rose-400" />
-          Growth Promoter
-        </button>
-      </nav>
+        {/* Zone 2: 4-5 concise single-line text navigation links */}
+        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-400">
+          <button
+            onClick={() => setActiveTab('dashboard')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white ${
+              activeTab === 'dashboard' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            Dashboard
+          </button>
+          <button
+            onClick={() => setActiveTab('builder')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
+              activeTab === 'builder' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            <Terminal className="w-4 h-4 text-indigo-400" />
+            Continuous Builder
+          </button>
+          <button
+            onClick={() => setActiveTab('eval')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
+              activeTab === 'eval' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            QA Eval Gate
+          </button>
+          <button
+            onClick={() => setActiveTab('release')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
+              activeTab === 'release' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            <GitBranch className="w-4 h-4 text-amber-400" />
+            Release Captain
+          </button>
+          <button
+            onClick={() => setActiveTab('growth')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
+              activeTab === 'growth' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            <Rocket className="w-4 h-4 text-rose-400" />
+            Growth Promoter
+          </button>
+        </nav>
 
-      {/* Zone 3: 1 primary action */}
-      <div className="flex items-center gap-3 shrink-0">
-        <span className="text-xs text-slate-400 hidden sm:inline">v1.4.2-stable</span>
-        <button
-          onClick={() => setActiveTab('eval')}
-          className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-500 transition-colors shadow-sm whitespace-nowrap shrink-0"
-        >
-          Run Eval Suite
-        </button>
-      </div>
-    </header>
+        {/* Zone 3: 1 primary action / Auth & RBAC */}
+        <div className="flex items-center gap-3 shrink-0">
+          {user ? (
+            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5">
+              {user.photoURL ? (
+                <img src={user.photoURL} alt="Avatar" className="w-7 h-7 rounded-full" />
+              ) : (
+                <UserIcon className="w-4 h-4 text-indigo-400" />
+              )}
+              <div className="text-xs hidden sm:block">
+                <p className="font-bold text-white leading-tight">{user.displayName || user.email?.split('@')[0] || 'User'}</p>
+                <div className="flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-amber-400" />
+                  <span className="text-[10px] text-amber-300 uppercase font-semibold">{userRole}</span>
+                </div>
+              </div>
+              <button
+                onClick={handleSignOut}
+                className="ml-2 p-1 text-slate-400 hover:text-white bg-slate-900 rounded-md border border-slate-800 transition-colors"
+                title="Sign Out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setIsLoginModalOpen(true)}
+              className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In / SSO</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} />
+    </>
   );
 };

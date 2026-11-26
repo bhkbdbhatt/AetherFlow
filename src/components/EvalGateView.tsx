@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { TestCase, EvalResult, ChatVendor } from '../types';
+import { TestCase, EvalResult, ChatVendor, UserRole } from '../types';
 import { ShieldCheck, Play, CheckCircle2, XCircle, Clock, Filter, Cpu } from 'lucide-react';
 import { db, auth } from '../lib/firebase';
 import { collection, addDoc } from 'firebase/firestore';
 
 interface EvalGateViewProps {
   testCases: TestCase[];
+  userRole?: UserRole;
 }
 
 export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {

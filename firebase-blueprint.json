@@ -1,34 +1,73 @@
 {
   "entities": {
+    "UserProfile": {
+      "properties": {
+        "uid": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "TestCase": {
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 50 },
+        "prompt": { "type": "string", "maxLength": 1000 },
+        "expectedAssertion": { "type": "string", "maxLength": 1000 },
+        "severity": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "ChangelogEntry": {
+      "properties": {
+        "version": { "type": "string", "maxLength": 50 },
+        "date": { "type": "string", "maxLength": 50 },
+        "type": { "type": "string", "maxLength": 20 },
+        "summary": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "AgentSkill": {
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "filename": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "content": { "type": "string", "maxLength": 5000 }
+      }
+    },
     "EvalRun": {
       "properties": {
         "id": { "type": "string", "maxLength": 100 },
         "userId": { "type": "string", "maxLength": 100 },
         "timestamp": { "type": "string", "maxLength": 50 },
+        "vendor": { "type": "string", "maxLength": 50 },
         "total": { "type": "number" },
         "passed": { "type": "number" },
         "failed": { "type": "number" },
         "avgLatencyMs": { "type": "number" }
       }
-    },
-    "UserFeedback": {
-      "properties": {
-        "id": { "type": "string", "maxLength": 100 },
-        "userId": { "type": "string", "maxLength": 100 },
-        "content": { "type": "string", "maxLength": 1000 },
-        "createdAt": { "type": "string", "maxLength": 50 }
-      }
     }
   },
   "firestore": {
     "paths": {
+      "users/{userId}": {
+        "entity": "UserProfile",
+        "description": "User RBAC roles and profiles"
+      },
+      "testCases/{testCaseId}": {
+        "entity": "TestCase",
+        "description": "Evaluation test cases and security probes"
+      },
+      "changelogEntries/{entryId}": {
+        "entity": "ChangelogEntry",
+        "description": "Semantic release changelog entries"
+      },
+      "skills/{skillId}": {
+        "entity": "AgentSkill",
+        "description": "Agent skills and guardrail rules"
+      },
       "evalRuns/{runId}": {
         "entity": "EvalRun",
         "description": "Historical evaluation runs and latency metrics"
-      },
-      "feedback/{feedbackId}": {
-        "entity": "UserFeedback",
-        "description": "User feedback and notes"
       }
     }
   }

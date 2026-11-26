@@ -1,20 +1,27 @@
 import React, { useState } from 'react';
-import { ChangelogEntry } from '../types';
-import { GitBranch, Plus, Copy, Check, Terminal, FileCode } from 'lucide-react';
+import { ChangelogEntry, UserRole } from '../types';
+import { GitBranch, Plus, Copy, Check, FileCode, Lock } from 'lucide-react';
 
 interface ReleaseCaptainViewProps {
   changelog: ChangelogEntry[];
   onAddChangelog: (entry: ChangelogEntry) => void;
+  userRole: UserRole;
 }
 
-export const ReleaseCaptainView: React.FC<ReleaseCaptainViewProps> = ({ changelog, onAddChangelog }) => {
+export const ReleaseCaptainView: React.FC<ReleaseCaptainViewProps> = ({ changelog, onAddChangelog, userRole }) => {
   const [newVersion, setNewVersion] = useState('v1.5.0');
   const [newSummary, setNewSummary] = useState('');
   const [newType, setNewType] = useState<'MAJOR' | 'MINOR' | 'PATCH'>('MINOR');
   const [copiedCI, setCopiedCI] = useState(false);
 
+  const isAuthorized = userRole === 'admin' || userRole === 'engineer';
+
   const handleCreateRelease = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthorized) {
+      alert('Authorization Error: Viewer role cannot publish releases.');
+      return;
+    }
     if (!newSummary.trim()) return;
 
     const entry: ChangelogEntry = {
@@ -79,7 +86,15 @@ jobs:
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left: Cut New Release Form */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6 relative">
+          {!isAuthorized && (
+            <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs rounded-xl flex flex-col items-center justify-center p-6 text-center z-10 space-y-2">
+              <Lock className="w-8 h-8 text-amber-400" />
+              <p className="text-sm font-bold text-white">Viewer Access Restricted</p>
+              <p className="text-xs text-slate-400">Upgrade to Engineer or Admin to cut release tags and publish changelogs.</p>
+            </div>
+          )}
+
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
             <Plus className="w-5 h-5 text-amber-400" />
             <span>Cut New Semantic Release</span>

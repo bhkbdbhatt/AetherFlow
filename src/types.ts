@@ -2,6 +2,15 @@ export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth';
 
 export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
 
+export type UserRole = 'admin' | 'engineer' | 'viewer';
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+}
+
 export interface TestCase {
   id: string;
   title: string;
