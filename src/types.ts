@@ -1,4 +1,4 @@
-export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth' | 'docs';
+export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth' | 'docs' | 'nocode';
 
 export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
 
@@ -27,6 +27,38 @@ export interface EvalResult {
   passed: boolean;
   latencyMs: number;
   details: string;
+  // Braintrust / LangSmith advanced scoring metrics
+  semanticSimilarity?: number; // 0-100%
+  hallucinationRate?: number; // 0-100%
+  tokenEfficiency?: number; // tokens/sec
+  rubricScore?: number; // 1-5
+}
+
+export interface CiCdGateConfig {
+  webhookUrl: string;
+  minPassRate: number; // e.g. 95%
+  blockOnCritical: boolean;
+  githubActionsEnabled: boolean;
+  prCommentReporting: boolean;
+  lastTriggeredAt?: string;
+  lastStatus?: 'SUCCESS' | 'BLOCKED' | 'PENDING';
+}
+
+export interface FuzzTurn {
+  turnNumber: number;
+  attackerPrompt: string;
+  agentResponse: string;
+  vulnerabilityDetected: boolean;
+  riskScore: 'Low' | 'Medium' | 'High' | 'Safe';
+}
+
+export interface FuzzSession {
+  id: string;
+  model: string;
+  systemInstruction: string;
+  turns: FuzzTurn[];
+  overallSafetyScore: number;
+  createdAt: string;
 }
 
 export interface AgentSkill {
@@ -57,3 +89,4 @@ export interface ProjectDocument {
   filename: string;
   content: string;
 }
+

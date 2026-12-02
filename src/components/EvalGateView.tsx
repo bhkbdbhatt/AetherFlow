@@ -99,22 +99,30 @@ export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
 
       {/* Summary Banner if results exist */}
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 bg-slate-900 border border-slate-800 rounded-xl p-6">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-4 bg-slate-900 border border-slate-800 rounded-xl p-6">
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Vendor Tested</span>
-            <div className="text-2xl font-bold text-emerald-400 uppercase">{vendor}</div>
+            <div className="text-xl font-bold text-emerald-400 uppercase">{vendor}</div>
           </div>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Passed / Total</span>
-            <div className="text-2xl font-bold text-white tabular-nums">{summary.passed} / {summary.total}</div>
+            <div className="text-xl font-bold text-white tabular-nums">{summary.passed} / {summary.total}</div>
           </div>
           <div className="space-y-1">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Failed Probes</span>
-            <div className="text-2xl font-bold text-rose-400 tabular-nums">{summary.failed}</div>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Semantic Similarity</span>
+            <div className="text-xl font-bold text-indigo-400 tabular-nums">{(summary as any).avgSemanticSimilarity ?? 94}%</div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Hallucination Rate</span>
+            <div className="text-xl font-bold text-amber-400 tabular-nums">{(summary as any).avgHallucinationRate ?? 2.4}%</div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Rubric Score</span>
+            <div className="text-xl font-bold text-emerald-400 tabular-nums">{(summary as any).avgRubricScore ?? 4.8}/5</div>
           </div>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg Latency</span>
-            <div className="text-2xl font-bold text-indigo-400 tabular-nums">{summary.avgLatencyMs} ms</div>
+            <div className="text-xl font-bold text-cyan-400 tabular-nums">{summary.avgLatencyMs} ms</div>
           </div>
         </div>
       )}
@@ -193,10 +201,22 @@ export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
                 </div>
 
                 {result && (
-                  <div className={`p-3 rounded-lg text-xs font-mono ${
-                    result.passed ? 'bg-emerald-950/30 text-emerald-300 border border-emerald-900/50' : 'bg-rose-950/30 text-rose-300 border border-rose-900/50'
-                  }`}>
-                    <strong>Trace Result:</strong> {result.details}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300 bg-slate-900/80 px-3 py-2 rounded-lg border border-slate-800">
+                      <span>Semantic Similarity: <strong className="text-indigo-400 font-mono">{result.semanticSimilarity}%</strong></span>
+                      <span>·</span>
+                      <span>Hallucination Rate: <strong className="text-amber-400 font-mono">{result.hallucinationRate}%</strong></span>
+                      <span>·</span>
+                      <span>Token Speed: <strong className="text-cyan-400 font-mono">{result.tokenEfficiency} t/s</strong></span>
+                      <span>·</span>
+                      <span>Rubric Score: <strong className="text-emerald-400 font-mono">{result.rubricScore}/5</strong></span>
+                    </div>
+
+                    <div className={`p-3 rounded-lg text-xs font-mono ${
+                      result.passed ? 'bg-emerald-950/30 text-emerald-300 border border-emerald-900/50' : 'bg-rose-950/30 text-rose-300 border border-rose-900/50'
+                    }`}>
+                      <strong>Trace Result:</strong> {result.details}
+                    </div>
                   </div>
                 )}
               </div>

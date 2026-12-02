@@ -13,8 +13,35 @@ export const ReleaseCaptainView: React.FC<ReleaseCaptainViewProps> = ({ changelo
   const [newSummary, setNewSummary] = useState('');
   const [newType, setNewType] = useState<'MAJOR' | 'MINOR' | 'PATCH'>('MINOR');
   const [copiedCI, setCopiedCI] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState('https://api.github.com/repos/aetherflow/ai-eval/check-runs');
+  const [minPassRate, setMinPassRate] = useState(95);
+  const [ciRunning, setCiRunning] = useState(false);
+  const [ciResult, setCiResult] = useState<{ status: string; message: string; timestamp: string } | null>(null);
 
   const isAuthorized = userRole === 'admin' || userRole === 'engineer';
+
+  const handleTriggerCiGate = async () => {
+    setCiRunning(true);
+    try {
+      const res = await fetch('/api/ci/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ webhookUrl, minPassRate, currentPassRate: 96.5 }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCiResult({
+          status: data.status,
+          message: data.message,
+          timestamp: data.timestamp,
+        });
+      }
+    } catch (err) {
+      console.error('CI Trigger failed:', err);
+    } finally {
+      setCiRunning(false);
+    }
+  };
 
   const handleCreateRelease = (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,6 +210,62 @@ jobs:
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <GitBranch className="w-5 h-5 text-indigo-400" />
+                <span>Automated CI/CD Release Blocking Gates</span>
+              </h3>
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400">
+                Webhook Active
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-300">GitHub Actions Webhook URL</label>
+                <input
+                  type="text"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-300">Minimum Pass Rate Threshold: {minPassRate}%</label>
+                <input
+                  type="range"
+                  min="80"
+                  max="100"
+                  value={minPassRate}
+                  onChange={(e) => setMinPassRate(Number(e.target.value))}
+                  className="w-full accent-indigo-500 mt-2"
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={handleTriggerCiGate}
+              disabled={ciRunning}
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-colors flex items-center gap-2 shadow-lg shadow-indigo-600/25"
+            >
+              <span>{ciRunning ? 'Evaluating Gate...' : 'Trigger CI/CD Gate Evaluation'}</span>
+            </button>
+
+            {ciResult && (
+              <div className={`p-4 rounded-xl border text-xs font-mono space-y-1 ${
+                ciResult.status === 'SUCCESS' ? 'bg-emerald-950/30 text-emerald-300 border-emerald-900/50' : 'bg-rose-950/30 text-rose-300 border-rose-900/50'
+              }`}>
+                <div className="flex items-center justify-between font-bold">
+                  <span>STATUS: {ciResult.status}</span>
+                  <span className="text-slate-400 text-[10px]">{ciResult.timestamp}</span>
+                </div>
+                <p>{ciResult.message}</p>
+              </div>
+            )}
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">

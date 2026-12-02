@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ActiveTab, UserRole } from '../types';
-import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-react';
+import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogIn, LogOut, Shield, User as UserIcon, Sparkles } from 'lucide-react';
 import { auth, signOut, onAuthStateChanged, User, db } from '../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { LoginModal } from './LoginModal';
@@ -73,6 +73,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRol
             }`}
           >
             Dashboard
+          </button>
+          <button
+            onClick={() => setActiveTab('nocode')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
+              activeTab === 'nocode' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-amber-400" />
+            No-Code Studio
           </button>
           <button
             onClick={() => setActiveTab('builder')}

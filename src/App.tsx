@@ -13,6 +13,8 @@ import { EvalGateView } from './components/EvalGateView';
 import { ReleaseCaptainView } from './components/ReleaseCaptainView';
 import { GrowthPromoterView } from './components/GrowthPromoterView';
 import { DocsHubView } from './components/DocsHubView';
+import { NoCodeCreatorView } from './components/NoCodeCreatorView';
+import { OnboardingModal } from './components/OnboardingModal';
 import { db } from './lib/firebase';
 import { collection, getDocs, setDoc, doc } from 'firebase/firestore';
 import { testAutomationService } from './services/TestAutomationService';
@@ -25,9 +27,15 @@ export default function App() {
   const [changelog, setChangelog] = useState<ChangelogEntry[]>(INITIAL_CHANGELOG);
   const [promoKit] = useState(INITIAL_PROMO_KIT);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
 
-  // Fetch or seed Firestore data on mount & start TestAutomationService
+  // Fetch or seed Firestore data on mount & check onboarding tour
   useEffect(() => {
+    const onboarded = localStorage.getItem('aetherflow_onboarded');
+    if (!onboarded) {
+      setIsOnboardingOpen(true);
+    }
+
     const loadFirestoreData = async () => {
       try {
         const tcSnapshot = await getDocs(collection(db, 'testCases'));
@@ -72,6 +80,21 @@ export default function App() {
     };
   }, []);
 
+  const handleCompleteOnboarding = (persona: string) => {
+    localStorage.setItem('aetherflow_onboarded', 'true');
+    localStorage.setItem('aetherflow_persona', persona);
+    setIsOnboardingOpen(false);
+    if (persona === 'nocode') {
+      setActiveTab('nocode');
+    } else if (persona === 'qa') {
+      setActiveTab('eval');
+    } else if (persona === 'release') {
+      setActiveTab('release');
+    } else {
+      setActiveTab('builder');
+    }
+  };
+
   const handleAddChangelog = async (entry: ChangelogEntry) => {
     if (userRole === 'viewer') {
       alert('Authorization Error: Viewer role cannot cut semantic releases.');
@@ -105,6 +128,7 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <DashboardView setActiveTab={setActiveTab} testCases={testCases} changelog={changelog} skills={skills} />
         )}
+        {activeTab === 'nocode' && <NoCodeCreatorView />}
         {activeTab === 'builder' && <BuilderSandboxView skills={skills} />}
         {activeTab === 'eval' && <EvalGateView testCases={testCases} userRole={userRole} />}
         {activeTab === 'release' && (
@@ -113,6 +137,8 @@ export default function App() {
         {activeTab === 'growth' && <GrowthPromoterView promoKit={promoKit} />}
         {activeTab === 'docs' && <DocsHubView />}
       </main>
+
+      <OnboardingModal isOpen={isOnboardingOpen} onComplete={handleCompleteOnboarding} />
     </div>
   );
 }
