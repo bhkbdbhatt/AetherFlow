@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ActiveTab, UserRole } from '../types';
-import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogIn, LogOut, Shield, User as UserIcon, Sparkles } from 'lucide-react';
+import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogIn, LogOut, Shield, User as UserIcon, Sparkles, Compass } from 'lucide-react';
 import { auth, signOut, onAuthStateChanged, User, db } from '../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { LoginModal } from './LoginModal';
@@ -10,9 +10,11 @@ interface NavbarProps {
   setActiveTab: (tab: ActiveTab) => void;
   userRole: UserRole;
   setUserRole: (role: UserRole) => void;
+  appMode: 'demo' | 'production';
+  setAppMode: (mode: 'demo' | 'production') => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRole, setUserRole }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRole, setUserRole, appMode, setAppMode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
@@ -128,10 +130,36 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRol
             <BookOpen className="w-4 h-4 text-sky-400" />
             Docs Hub
           </button>
+          <button
+            onClick={() => setActiveTab('roadmap')}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
+              activeTab === 'roadmap' ? 'text-white font-semibold' : ''
+            }`}
+          >
+            <Compass className="w-4 h-4 text-cyan-400" />
+            Q1 Roadmap
+          </button>
         </nav>
 
-        {/* Zone 3: 1 primary action / Auth & RBAC */}
+        {/* Zone 3: Mode Toggle & Auth */}
         <div className="flex items-center gap-3 shrink-0">
+          <button
+            onClick={() => {
+              const nextMode = appMode === 'demo' ? 'production' : 'demo';
+              setAppMode(nextMode);
+              localStorage.setItem('aetherflow_app_mode', nextMode);
+            }}
+            className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-colors flex items-center gap-1.5 ${
+              appMode === 'production'
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
+                : 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm'
+            }`}
+            title="Toggle between Offline Demo Mode (JSON fixtures) and Live Production Mode (Firestore DB)"
+          >
+            <span className={`w-2 h-2 rounded-full ${appMode === 'production' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`}></span>
+            <span>{appMode === 'production' ? 'Production Mode' : 'Demo Mode'}</span>
+          </button>
+
           {user ? (
             <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5">
               {user.photoURL ? (

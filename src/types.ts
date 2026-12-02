@@ -1,4 +1,4 @@
-export type ActiveTab = 'dashboard' | 'builder' | 'eval' | 'release' | 'growth' | 'docs' | 'nocode';
+export type ActiveTab = 'dashboard' | 'nocode' | 'builder' | 'eval' | 'release' | 'growth' | 'docs' | 'roadmap';
 
 export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
 
@@ -89,4 +89,30 @@ export interface ProjectDocument {
   filename: string;
   content: string;
 }
+
+export interface CustomRubric {
+  id: string;
+  name: string;
+  criteria: string;
+  weight: number; // e.g. 0.3
+  passingThreshold: number; // 1-5
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  userEmail: string;
+  action: string;
+  resource: string;
+  status: 'SUCCESS' | 'WARNING' | 'BLOCKED';
+}
+
+export interface RegionBenchmark {
+  region: string;
+  latencyMs: number;
+  tokenThroughput: number; // t/s
+  uptime: number; // %
+  status: 'Optimal' | 'Degraded' | 'Nominal';
+}
+
 

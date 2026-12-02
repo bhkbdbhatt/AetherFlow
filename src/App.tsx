@@ -14,6 +14,7 @@ import { ReleaseCaptainView } from './components/ReleaseCaptainView';
 import { GrowthPromoterView } from './components/GrowthPromoterView';
 import { DocsHubView } from './components/DocsHubView';
 import { NoCodeCreatorView } from './components/NoCodeCreatorView';
+import { Q1RoadmapView } from './components/Q1RoadmapView';
 import { OnboardingModal } from './components/OnboardingModal';
 import { db } from './lib/firebase';
 import { collection, getDocs, setDoc, doc } from 'firebase/firestore';
@@ -22,11 +23,14 @@ import { testAutomationService } from './services/TestAutomationService';
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [userRole, setUserRole] = useState<UserRole>('engineer');
+  const [appMode, setAppMode] = useState<'demo' | 'production'>(() => {
+    return (localStorage.getItem('aetherflow_app_mode') as 'demo' | 'production') || 'demo';
+  });
   const [testCases, setTestCases] = useState<TestCase[]>(INITIAL_TEST_CASES);
   const [skills, setSkills] = useState<AgentSkill[]>(INITIAL_SKILLS);
   const [changelog, setChangelog] = useState<ChangelogEntry[]>(INITIAL_CHANGELOG);
   const [promoKit] = useState(INITIAL_PROMO_KIT);
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
 
   // Fetch or seed Firestore data on mount & check onboarding tour
@@ -36,7 +40,16 @@ export default function App() {
       setIsOnboardingOpen(true);
     }
 
+    if (appMode === 'demo') {
+      setTestCases(INITIAL_TEST_CASES);
+      setSkills(INITIAL_SKILLS);
+      setChangelog(INITIAL_CHANGELOG);
+      setIsInitializing(false);
+      return;
+    }
+
     const loadFirestoreData = async () => {
+      setIsInitializing(true);
       try {
         const tcSnapshot = await getDocs(collection(db, 'testCases'));
         if (tcSnapshot.empty) {
@@ -78,7 +91,7 @@ export default function App() {
     return () => {
       testAutomationService.stop();
     };
-  }, []);
+  }, [appMode]);
 
   const handleCompleteOnboarding = (persona: string) => {
     localStorage.setItem('aetherflow_onboarded', 'true');
@@ -122,7 +135,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} userRole={userRole} setUserRole={setUserRole} />
+      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} userRole={userRole} setUserRole={setUserRole} appMode={appMode} setAppMode={setAppMode} />
 
       <main className="flex-1 pb-16">
         {activeTab === 'dashboard' && (
@@ -136,6 +149,7 @@ export default function App() {
         )}
         {activeTab === 'growth' && <GrowthPromoterView promoKit={promoKit} />}
         {activeTab === 'docs' && <DocsHubView />}
+        {activeTab === 'roadmap' && <Q1RoadmapView />}
       </main>
 
       <OnboardingModal isOpen={isOnboardingOpen} onComplete={handleCompleteOnboarding} />
