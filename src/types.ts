@@ -1,4 +1,12 @@
-export type ActiveTab = 'dashboard' | 'nocode' | 'builder' | 'eval' | 'release' | 'growth' | 'docs' | 'roadmap';
+export type ActiveTab = 'dashboard' | 'nocode' | 'builder' | 'eval' | 'release' | 'growth' | 'docs';
+
+export interface Session {
+  role:UserRole;
+  model:string;
+  providerConfigured:boolean;
+  releaseSuite:boolean;
+  ciConfigured:boolean;
+}
 
 export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
 

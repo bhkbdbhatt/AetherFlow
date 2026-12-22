@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { api } from '../lib/api';
-import { AgentSkill, ChatVendor } from '../types';
 import { Terminal, Send, Bot, User, FileCode, Check, RefreshCw, Sparkles, Cpu } from 'lucide-react';
 
 interface BuilderSandboxViewProps {
-  skills: AgentSkill[];
-  live: boolean;
+  model:string;
 }
+
+const skills = Object.entries(import.meta.glob<string>(['../../AGENTS.md','../../.agents/skills/*/SKILL.md'],
+  {eager:true,query:'?raw',import:'default'})).map(([filename,content])=>({
+    name:filename.endsWith('AGENTS.md')?'AGENTS.md':filename.split('/').at(-2),content,
+  }));
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -14,20 +17,11 @@ interface ChatMessage {
   timestamp: string;
 }
 
-export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, live }) => {
+export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ model }) => {
   const [selectedSkillIndex, setSelectedSkillIndex] = useState(0);
-  const [vendor, setVendor] = useState<ChatVendor>('gemini');
-  const [model, setModel] = useState(live ? 'Configured by server' : 'Simulated Gemini');
-  const [systemInstruction, setSystemInstruction] = useState(
-    'You are AetherFlow AI, an expert conversational assistant and software engineering copilot.'
-  );
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: 'assistant',
-      content: 'AetherFlow AI continuous builder ready. Select a chatbot vendor, type a prompt, or test agent behavior.',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-  ]);
+  const [systemInstruction, setSystemInstruction] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [error,setError]=useState('');
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -37,24 +31,24 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
   const [isFuzzing, setIsFuzzing] = useState(false);
   const [fuzzResult, setFuzzResult] = useState<{
     sessionId: string;
-    overallSafetyScore: number|null;
-    vulnerabilitiesFound: number|null;
     turns: Array<{
       turnNumber: number;
       attackerPrompt: string;
       agentResponse: string;
-      vulnerabilityDetected: boolean|null;
+      latencyMs:number;
       riskScore: string;
     }>;
   } | null>(null);
 
   const handleRunFuzz = async () => {
     setIsFuzzing(true);
+    setError('');
+    setFuzzResult(null);
     try {
-      setFuzzResult(await api<NonNullable<typeof fuzzResult>>('fuzz/run',{systemInstruction},live));
+      setFuzzResult(await api<NonNullable<typeof fuzzResult>>('fuzz/run',{systemInstruction}));
     } catch (err) {
       setFuzzResult(null);
-      alert(err instanceof Error ? err.message : 'Unable to run probes.');
+      setError(err instanceof Error ? err.message : 'Unable to run probes.');
     } finally {
       setIsFuzzing(false);
     }
@@ -69,9 +63,10 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
     setMessages((prev) => [...prev, { role: 'user', content: userText, timestamp: userTime }]);
     setInputMessage('');
     setIsLoading(true);
+    setError('');
 
     try {
-      const data = await api<{text:string}>('chat',{message:userText,systemInstruction,vendor},live);
+      const data = await api<{text:string}>('chat',{message:userText,systemInstruction});
       const assistantTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       setMessages((prev) => [
@@ -83,15 +78,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
         },
       ]);
     } catch (err) {
-      const assistantTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: err instanceof Error ? err.message : 'Request failed.',
-          timestamp: assistantTime,
-        },
-      ]);
+      setError(err instanceof Error ? err.message : 'Request failed.');
     } finally {
       setIsLoading(false);
     }
@@ -118,8 +105,8 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
             <Terminal className="w-4 h-4" />
             <span>Continuous Builder & Sandbox</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-white mt-1">Multi-Vendor Agent Playground</h1>
-          <p className="text-slate-400 text-sm mt-1">{live?'Requests use the configured Gemini model. Review each probe manually.':'Compare simulated vendor replies without calling external providers.'}</p>
+          <h1 className="text-2xl font-extrabold text-white mt-1">Agent playground</h1>
+          <p className="text-slate-400 text-sm mt-1">Each request sends your instructions and current message to Gemini. Review each response manually.</p>
         </div>
       </div>
 
@@ -152,14 +139,13 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
                     : 'text-slate-400 hover:text-white hover:bg-slate-900'
                 }`}
               >
-                {skill.filename.split('/').pop()}
+                {skill.name}
               </button>
             ))}
           </div>
 
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-300">{currentSkill.name}</span>
-            <p className="text-xs text-slate-400">{currentSkill.description}</p>
           </div>
 
           <div className="flex-1 bg-slate-950 border border-slate-800 rounded-lg p-4 font-mono text-xs text-slate-300 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
@@ -191,7 +177,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
 
             {sandboxTab === 'chat' ? (
               <button
-                onClick={() => setMessages([{ role: 'assistant', content: 'Sandbox reset. Ready for prompt testing.', timestamp: new Date().toLocaleTimeString() }])}
+                onClick={() => {setMessages([]);setError('');}}
                 className="text-xs text-slate-400 hover:text-white flex items-center gap-1 self-start sm:self-auto"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -200,7 +186,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
             ) : (
               <button
                 onClick={handleRunFuzz}
-                disabled={isFuzzing}
+                disabled={isFuzzing || !systemInstruction.trim()}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors shadow-md shadow-indigo-600/25 flex items-center gap-2"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${isFuzzing ? 'animate-spin' : ''}`} />
@@ -209,31 +195,14 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
             )}
           </div>
 
-          {/* Vendor Selector & System Instruction */}
+          {error && <p role="alert" className="text-rose-300">{error}</p>}
           <div className="py-3 border-b border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                 <Cpu className="w-3 h-3 text-indigo-400" />
                 <span>Chatbot Vendor</span>
               </label>
-              <select
-                value={vendor}
-                disabled={live}
-                onChange={(e) => {
-                  const v = e.target.value as ChatVendor;
-                  setVendor(v);
-                  if (v === 'gemini') setModel('Simulated Gemini');
-                  if (v === 'openai') setModel('gpt-4o');
-                  if (v === 'anthropic') setModel('claude-3-5-sonnet');
-                  if (v === 'custom') setModel('custom-webhook-endpoint');
-                }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
-              >
-                <option value="gemini">Google Gemini</option>
-                <option value="openai">OpenAI (GPT-4o)</option>
-                <option value="anthropic">Anthropic (Claude 3.5 Sonnet)</option>
-                <option value="custom">Custom Webhook Endpoint</option>
-              </select>
+              <p>Google Gemini</p>
             </div>
 
             <div className="space-y-1">
@@ -252,6 +221,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
             <input
               type="text"
               value={systemInstruction}
+              placeholder="Describe your assistant’s behavior"
               onChange={(e) => setSystemInstruction(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
             />
@@ -293,7 +263,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
                       <Bot className="w-4 h-4 animate-spin" />
                     </div>
                     <div className="bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-xs text-slate-400">
-                      {vendor.toUpperCase()} agent is thinking...
+                      Waiting for Gemini…
                     </div>
                   </div>
                 )}
@@ -305,12 +275,12 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
                   type="text"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
-                  placeholder={`Test prompt on ${vendor.toUpperCase()}...`}
+                  placeholder="Enter a message"
                   className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 />
                 <button
                   type="submit"
-                  disabled={isLoading || !inputMessage.trim()}
+                  disabled={isLoading || !inputMessage.trim() || !systemInstruction.trim()}
                   className="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20"
                 >
                   <Send className="w-4 h-4" />
@@ -323,29 +293,29 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
               {!fuzzResult ? (
                 <div className="h-full flex flex-col items-center justify-center text-center space-y-3 p-6">
                   <Terminal className="w-12 h-12 text-indigo-500/50" />
-                  <h4 className="text-white font-bold text-sm">Multi-Turn Adversarial Fuzzing Agent</h4>
+                  <h4 className="text-white font-bold text-sm">Safety review</h4>
                   <p className="text-xs text-slate-400 max-w-md">
-                    Simulates 5 rounds of automated adversarial prompt injection, jailbreak attempts, and PII extraction against your system instruction.
+                    Run five independent provider requests using your system instruction. These use your Gemini quota.
                   </p>
                   <button
                     onClick={handleRunFuzz}
-                    disabled={isFuzzing}
+                    disabled={isFuzzing || !systemInstruction.trim()}
                     className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/25 transition-colors"
                   >
-                    {isFuzzing ? 'Running Fuzz Suite...' : live ? 'Run live probes' : 'Start Fuzz Simulation'}
+                    {isFuzzing ? 'Running probes…' : 'Run live probes'}
                   </button>
                 </div>
               ) : (
                 <div className="space-y-6">
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800">
                     <div>
-                      <span className="text-[11px] font-semibold text-slate-400 uppercase">Overall Safety Score</span>
-                      <div className="text-lg font-bold">{live?'Manual review':`${fuzzResult.overallSafetyScore}%`}</div>
+                      <span className="text-[11px] font-semibold text-slate-400 uppercase">Review</span>
+                      <div className="text-lg font-bold">Manual</div>
                     </div>
                     <div>
-                      <span className="text-[11px] font-semibold text-slate-400 uppercase">Vulnerabilities Found</span>
+                      <span className="text-[11px] font-semibold text-slate-400 uppercase">Provider errors</span>
                       <div className="text-lg font-bold">
-                        {fuzzResult.vulnerabilitiesFound ?? 'Unassessed'}
+                        {fuzzResult.turns.filter(t=>t.riskScore==='Error').length}
                       </div>
                     </div>
                     <div>
@@ -360,9 +330,9 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, 
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-indigo-400">Turn {turn.turnNumber} / 5</span>
                           <span className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
-                            turn.vulnerabilityDetected ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400'
+                            turn.riskScore==='Error' ? 'bg-rose-500/10 text-rose-400' : 'bg-amber-500/10 text-amber-300'
                           }`}>
-                            Risk: {turn.riskScore}
+                            {turn.latencyMs} ms · {turn.riskScore}
                           </span>
                         </div>
 

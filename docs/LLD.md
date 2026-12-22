@@ -1,6 +1,6 @@
 # AetherFlow AI — Low-Level Design (LLD)
 
-[server.ts](../server.ts) serves the [Express API](../backend/api.ts) alongside Vite in development or built assets in production. [App](../src/App.tsx) selects demo views or the [production workspace](../src/components/ProductionView.tsx). Changing account or mode remounts the workspace. The [API client](../src/lib/api.ts) adds a Firebase bearer token to live requests.
+[server.ts](../server.ts) serves the [Express API](../backend/api.ts) with Vite or built assets. [App](../src/App.tsx) requests `GET /api/workspace` to select local file authentication or Firebase sign-in. The [API client](../src/lib/api.ts) sends a bearer credential. `GET /api/session` verifies access and returns the role, model and configuration flags. Flags indicate configuration presence, not upstream availability.
 
 ## HTTP contract
 
@@ -9,9 +9,9 @@ Send JSON objects on POST. The API allows 100 requests per IP per 15 minutes per
 | Route | Input | Result |
 | --- | --- | --- |
 | `GET /api/health` | Public | `status`, `timestamp`; process liveness only |
-| `POST /api/chat` | `message`, optional `systemInstruction`, optional `vendor: "gemini"` | `mode`, `model`, `text`; single message, server-selected model |
-| `POST /api/fuzz/run` | `systemInstruction` | Five independent turns, latency, error or unassessed verdict, null live safety score; manual review required |
-| `POST /api/eval/run` | `{}` | 202 `{id}` for the deployed suite. Supplied scores or cases are rejected. |
+| `POST /api/chat` | `message`, `systemInstruction`, optional `vendor: "gemini"` | `mode`, `model`, `text`; single message, server-selected model |
+| `POST /api/fuzz/run` | `systemInstruction` | Five independent turns, latency, error or unassessed verdict; manual review required |
+| `POST /api/eval/run` | `{suite:{instruction,cases:[{prompt,expected}]}}` or `{}` | 202 `{id}` for a workspace check or, with an empty body object, the configured release suite. |
 | `POST /api/eval/replay` | `{runId}` | 202 `{id}` for a fresh evaluation of the original saved configuration |
 | `GET /api/eval/runs` | Authenticated user | `{runs}`: newest 25 owned jobs, including state, configuration and available report |
 | `POST /api/ci/trigger` | `{runId, version, type, summary}` | Verified preview with `id`, revision, suite fingerprint and CI run ID. No webhook URL is accepted as evidence. |
@@ -28,18 +28,10 @@ Live GET operations accept `viewer`, `engineer` and `admin`. Live POST operation
 
 [release.ts](../backend/release.ts) compares the stored report to the current configuration and verifies GitHub's latest push workflow for the exact SHA. The [CLI](../backend/gate.ts) repeats these checks before deployment. A successful deployment check exits 0; a block exits 1.
 
-## Demo compatibility
+## Storage and trust
 
-The original public handlers moved under `/api/demo/`. Chat, fuzz and evaluation respond with fixtures. Batch input is `{testCases:[{id:"example"}]}` with at most 100 entries. The simulated gate takes numeric `minPassRate` and `currentPassRate` in `[0,100]`. Equality passes. These endpoints create no durable approval.
+Workspace jobs use a reserved `workspace` revision. Only jobs created from the server-selected suite and candidate SHA qualify for release. The authenticated local owner has admin rights within a private database. Hosted servers always require provisioned Firebase roles. Neither credentials nor records transfer between workspaces.
 
-```powershell
-$api = 'http://localhost:3000/api'
-Invoke-RestMethod "$api/health"
-$json = @{ Method = 'Post'; ContentType = 'application/json' }
-$run = Invoke-RestMethod "$api/demo/eval/run" @json -Body '{"testCases":[{"id":"case-1"}]}'
-if ($run.results.Count -ne 1) { throw 'Unexpected count' }
-$gate = Invoke-RestMethod "$api/demo/ci/trigger" @json -Body '{"minPassRate":95,"currentPassRate":94.9}'
-if ($gate.status -ne 'BLOCKED') { throw 'Unexpected decision' }
-```
+The original public simulation endpoints return HTTP 404. Check `/api/health` for process liveness and `pnpm eval:smoke` for authenticated API and storage regression tests.
 
 See the [HLD](HLD.md) and [production checklist](PRODUCTION.md).

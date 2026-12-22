@@ -1,7 +1,7 @@
 # AetherFlow AI — Unreleased changes
 
-- Production mode uses authenticated APIs, a fixed Gemini reference suite, durable Firestore jobs and a separate worker. Browser polling no longer initiates evaluations.
+- The local workspace uses a private key file, SQLite and an embedded worker. Hosted deployments use Firebase custom claims, Firestore and a separate worker.
 - A failed run schedules one retry. The review screen exposes redacted turn traces and allows manual replay.
 - Release Captain checks GitHub Actions, saves a private preview and requires explicit approval. Growth Promoter drafts copy from the latest approved entry. Deployment pipelines can require `pnpm release:check`.
-- **Migration:** Public simulated calls moved to `/api/demo/*`. Live operations require provisioned custom claims. Legacy profile roles and `evalRuns` summaries cannot authorize releases.
-- **Operator action:** Follow [production setup](PRODUCTION.md) before enabling live use. The reference checks exercise the bundled returns assistant. Adapt the versioned suite before using it to assess another assistant.
+- **Migration:** Removed the demo switch, public fixture routes and preloaded results. Existing browser mode preferences are ignored. Legacy summaries cannot authorize releases.
+- **Operator action:** Set the provider key and follow [production setup](PRODUCTION.md). QA accepts user-entered checks. Only a server-configured suite can authorize a candidate.

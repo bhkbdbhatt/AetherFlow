@@ -1,100 +1,113 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { useState, useEffect } from 'react';
-import { ActiveTab, ChangelogEntry, UserRole } from './types';
-import { INITIAL_TEST_CASES, INITIAL_SKILLS, INITIAL_CHANGELOG, INITIAL_PROMO_KIT } from './data/initialData';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { api, setCredential } from './lib/api';
+import type { ActiveTab, Session } from './types';
 import { Navbar } from './components/Navbar';
-import { DashboardView } from './components/DashboardView';
 import { BuilderSandboxView } from './components/BuilderSandboxView';
-import { EvalGateView } from './components/EvalGateView';
-import { ReleaseCaptainView } from './components/ReleaseCaptainView';
-import { GrowthPromoterView } from './components/GrowthPromoterView';
-import { DocsHubView } from './components/DocsHubView';
-import { NoCodeCreatorView } from './components/NoCodeCreatorView';
-import { Q1RoadmapView } from './components/Q1RoadmapView';
-import { OnboardingModal } from './components/OnboardingModal';
-import { auth } from './lib/firebase';
-import { onIdTokenChanged } from 'firebase/auth';
 import { ProductionView } from './components/ProductionView';
+import { NoCodeCreatorView } from './components/NoCodeCreatorView';
+import { DocsHubView } from './components/DocsHubView';
+
+const LoginModal = lazy(async()=>({default:(await import('./components/LoginModal')).LoginModal}));
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
-  const [userRole, setUserRole] = useState<UserRole>('viewer');
-  const [uid,setUid] = useState('');
-  const [appMode, setAppMode] = useState<'demo' | 'production'>(() => {
-    return (localStorage.getItem('aetherflow_app_mode') as 'demo' | 'production') || 'demo';
-  });
-  const live = appMode === 'production';
-  const testCases = INITIAL_TEST_CASES;
-  const skills = INITIAL_SKILLS;
-  const [changelog, setChangelog] = useState<ChangelogEntry[]>(INITIAL_CHANGELOG);
-  const [promoKit] = useState(INITIAL_PROMO_KIT);
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [tab,setTab]=useState<ActiveTab>('dashboard');
+  const [access,setAccess]=useState<'local'|'firebase'>();
+  const [session,setSession]=useState<Session>();
+  const [busy,setBusy]=useState(true);
+  const [error,setError]=useState('');
+  const [login,setLogin]=useState(false);
 
-  useEffect(() => {
-    const onboarded = localStorage.getItem('aetherflow_onboarded');
-    if (!onboarded) {
-      setIsOnboardingOpen(true);
+  useEffect(()=>{
+    const controller=new AbortController();
+    let stop:(()=>void)|undefined;
+    let generation=0;
+    async function connect() {
+      const response=await fetch('/api/workspace',{signal:controller.signal});
+      if (!response.ok) throw Error('Workspace unavailable.');
+      const {auth:kind}=await response.json();
+      if (controller.signal.aborted) return;
+      if (kind==='local') {setAccess('local');setBusy(false);return;}
+      if (kind!=='firebase') throw Error('Unknown workspace.');
+      const {auth}=await import('./lib/firebase');
+      if (controller.signal.aborted) return;
+      setAccess('firebase');
+      stop=auth.onIdTokenChanged(async user=>{
+        const current=++generation;
+        setSession(undefined);
+        setCredential();
+        setError('');
+        if (!user) {setBusy(false);return;}
+        setBusy(true);
+        setCredential(()=>user.getIdToken());
+        try {
+          const result=await api<Session>('session',undefined,controller.signal);
+          if (current===generation) setSession(result);
+        } catch (e) {
+          if (current===generation) setError(e instanceof Error?e.message:'Sign-in failed.');
+        } finally {if(current===generation) setBusy(false);}
+      });
     }
-
-    let generation = 0;
-    const unsubscribe = onIdTokenChanged(auth,async user => {
-      const current = ++generation;
-      setUid(user?.uid ?? '');
-      setUserRole('viewer');
-      if (!user) return;
-      const result = await user.getIdTokenResult().catch(() => null);
-      const role = result?.claims.role;
-      if (generation === current && (role==='admin' || role==='engineer')) setUserRole(role);
+    void connect().catch(()=>{
+      if (!controller.signal.aborted) {
+        setBusy(false);
+        setError('Unable to reach the workspace API. Start the Express server and reload.');
+      }
     });
-    return () => {
-      generation++;
-      unsubscribe();
-    };
-  }, []);
+    return ()=>{generation++;controller.abort();stop?.();setCredential();};
+  },[]);
 
-  const handleCompleteOnboarding = (persona: string) => {
-    localStorage.setItem('aetherflow_onboarded', 'true');
-    localStorage.setItem('aetherflow_persona', persona);
-    setIsOnboardingOpen(false);
-    if (persona === 'nocode') {
-      setActiveTab('nocode');
-    } else if (persona === 'qa') {
-      setActiveTab('eval');
-    } else if (persona === 'release') {
-      setActiveTab('release');
-    } else {
-      setActiveTab('builder');
-    }
-  };
+  async function unlock(file:File) {
+    setBusy(true);setError('');
+    try {
+      if (file.name!=='workspace.key' || file.size>100) throw Error('Select workspace.key.');
+      const key=(await file.text()).trim();
+      if (!/^[0-9a-f]{64}$/.test(key)) throw Error('Invalid workspace key file.');
+      setCredential(async()=>key);
+      setSession(await api<Session>('session'));
+    } catch(e) {
+      setCredential();
+      setError(e instanceof Error?e.message:'Unlock failed.');
+    } finally {setBusy(false);}
+  }
 
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} userRole={userRole} appMode={appMode} setAppMode={setAppMode} />
+  async function lock() {
+    if (access==='firebase') await (await import('./lib/firebase')).auth.signOut();
+    setCredential();setSession(undefined);setTab('dashboard');
+  }
 
-      <main key={`${appMode}:${uid}`} className="flex-1 pb-16">
-        {!live && <p className="text-center text-amber-300 text-sm py-2">Demo · Simulated results and local drafts only</p>}
-        {live && !uid && <p role="status" className="text-center p-6">Sign in with a provisioned account to use production features.</p>}
-        {live && uid && (activeTab==='dashboard' || activeTab==='eval' || activeTab==='release' || activeTab==='growth') &&
-          <ProductionView key={activeTab} tab={activeTab} role={userRole} />}
-        {!live && activeTab === 'dashboard' && (
-          <DashboardView setActiveTab={setActiveTab} testCases={testCases} changelog={changelog} skills={skills} />
-        )}
-        {activeTab === 'nocode' && <NoCodeCreatorView live={live} />}
-        {activeTab === 'builder' && <BuilderSandboxView skills={skills} live={live} />}
-        {!live && activeTab === 'eval' && <EvalGateView testCases={testCases} userRole={userRole} />}
-        {!live && activeTab === 'release' && (
-          <ReleaseCaptainView changelog={changelog} onAddChangelog={entry => setChangelog(prev=>[entry,...prev])} userRole="engineer" />
-        )}
-        {!live && activeTab === 'growth' && <GrowthPromoterView promoKit={promoKit} />}
-        {activeTab === 'docs' && <DocsHubView />}
-        {activeTab === 'roadmap' && <Q1RoadmapView />}
-      </main>
+  if (!session || !access) return <main className="min-h-screen bg-slate-950 grid place-items-center p-5 text-slate-100">
+    <section className="max-w-md w-full rounded-xl border border-slate-700 bg-slate-900 p-7 space-y-5">
+      <h1 className="text-2xl font-bold">AetherFlow AI</h1>
+      {busy && <p role="status">Connecting to your workspace…</p>}
+      {error && <p role="alert" className="text-rose-300">{error}</p>}
+      {!busy && access==='local' && <>
+        <h2 className="text-lg font-semibold">Unlock your local workspace</h2>
+        <p className="text-sm text-slate-300">Select <code>workspace.key</code> from the <code>.aetherflow</code> folder in your home directory. The server prints the full path at startup.</p>
+        <label className="block text-sm">Workspace key
+          <input className="block w-full mt-2 file:rounded-lg file:bg-indigo-600 file:text-white file:p-3 file:mr-3" type="file" accept=".key"
+            onChange={e=>{const file=e.target.files?.[0];if(file) void unlock(file);}}/>
+        </label>
+        <p className="text-xs text-slate-400">The key stays in this tab’s memory and authenticates requests to the local server.</p>
+      </>}
+      {!busy && access==='firebase' && <>
+        <p>Sign in with a provisioned Firebase account.</p>
+        <button className="bg-indigo-600 px-4 py-2 rounded-lg" onClick={()=>setLogin(true)}>Sign in</button>
+        {error && <button className="ml-4" onClick={lock}>Sign out</button>}
+        {login && <Suspense fallback="Loading…"><LoginModal isOpen onClose={()=>setLogin(false)}/></Suspense>}
+      </>}
+      {!busy && !access && <button onClick={()=>location.reload()}>Reconnect</button>}
+    </section>
+  </main>;
 
-      <OnboardingModal isOpen={isOnboardingOpen} onComplete={handleCompleteOnboarding} />
-    </div>
-  );
+  return <div className="min-h-screen bg-slate-950 text-slate-100">
+    <Navbar activeTab={tab} setActiveTab={setTab} userRole={session.role} local={access==='local'} lock={lock}/>
+    <main className="pb-16">
+      {!session.providerConfigured && <p role="alert" className="text-amber-300 text-center p-4">Configure GEMINI_API_KEY and restart the server to enable generation.</p>}
+      {tab==='docs'?<DocsHubView/>:
+        tab==='builder' || tab==='nocode' ?
+          session.role==='viewer'?<p className="text-center p-8">An engineer or administrator role is required for provider requests.</p>:
+          tab==='builder'?<BuilderSandboxView model={session.model}/>:<NoCodeCreatorView/> :
+          <ProductionView key={tab} tab={tab} session={session}/>}
+    </main>
+  </div>;
 }

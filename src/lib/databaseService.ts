@@ -11,7 +11,8 @@ import type { UserRole } from '../types';
 
 export const getCurrentUid = (): string | null => { try { return auth.currentUser?.uid || null } catch { return null } }
 export const isAuthenticated = (): boolean => auth.currentUser != null
-export const isCurrentUserAdmin = (): boolean => getCurrentUid() === 'admin-user'
+export const isCurrentUserAdmin = async (): Promise<boolean> =>
+  (await auth.currentUser?.getIdTokenResult())?.claims.role === 'admin';
 
 export const signInWithGoogle = async (): Promise<{ user: User; credential: any }> => { const r = await signInWithPopup(auth, googleProvider); return { user: r.user, credential: r.credential } }
 export const signInWithGitHub = async (): Promise<{ user: User; credential: any }> => { const r = await signInWithPopup(auth, githubProvider); return { user: r.user, credential: r.credential } }
@@ -34,7 +35,6 @@ export const deleteTestCase = async (id: string): Promise<void> => { const u = g
 
 // ===== Eval Runs =====
 
-export const createEvalRun = async (d: any): Promise<string> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const n = new Date().toISOString(); const e = { id: '', userId: u, ownerId: u, timestamp: n, vendor: d.vendor || 'gemini', total: (d.total ?? 0), passed: (d.passed ?? 0), failed: (d.failed ?? 0), avgLatencyMs: (d.latencyMs ?? 0), avgSemanticSimilarity: (d.semanticSimilarity ?? 85), avgHallucinationRate: (d.hallucinationRate ?? 15), avgRubricScore: (d.rubricScore ?? 3), createdAt: n, updatedAt: n }; const dc = await addDoc(collection(db, 'evalRuns'), e); return dc.id }
 export const getEvalRun = async (id: string): Promise<any | null> => { const rd = doc(db, 'evalRuns', id); const s = await getDoc(rd); if (s?.data) { const d = s.data(); return d } return null }
 export const getLatestEvalRun = async (): Promise<any | null> => { const u = getCurrentUid(); if (!u) return null; const q = query(collection(db, 'evalRuns'), orderBy('timestamp', 'desc'), limit(1)); const s = await getDocs(q); if (s.docs.length > 0) { const d = s.docs[0].data(); return d } return null }
 export const queryEvalRunsByUser = async (u: string, v: any, n = 50): Promise<any[]> => { const col = collection(db, 'evalRuns'); let q = query(col, where('userId', '==', u), orderBy('timestamp', 'desc'), limit(n)); if (v) q = query(q, where('vendor', '==', v)); const snap = await getDocs(q); return snap.docs.map(d => { const dt = d.data(); return { id: d.id, ...dt } }) }
@@ -72,15 +72,8 @@ export const deleteRubric = async (id: string): Promise<void> => { const u = get
 
 // ===== Eval Runs with Rubric =====
 
-export const createEvalRunWithRubric = async (d: any, rubricId: string): Promise<string> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const n = new Date().toISOString(); const rubric = await getRubric(rubricId); if (!rubric) throw new Error('Rubric not found'); const e = { id: '', userId: u, ownerId: u, timestamp: n, vendor: d.vendor || 'gemini', total: (d.total ?? 0), passed: (d.passed ?? 0), failed: (d.failed ?? 0), avgLatencyMs: (d.latencyMs ?? 0), avgSemanticSimilarity: (d.semanticSimilarity ?? 85), avgHallucinationRate: (d.hallucinationRate ?? 15), avgRubricScore: computeRubricScore(d, rubric), createdAt: n, updatedAt: n }; const dc = await addDoc(collection(db, 'evalRuns'), e); return dc.id }
 export const getEvalRunWithRubric = async (id: string): Promise<any | null> => { const rd = doc(db, 'evalRuns', id); const s = await getDoc(rd); if (s?.data) { const d = s.data(); return d } return null }
 
-// Helper: compute rubric score from criteria
-function computeRubricScore(d: {expectedAssertion?: string; passed?: number}, rubric: FirestoreRubric): number {
-  const levels = rubric.criteria[0]?.levels;
-  if (!levels?.length) return 3;
-  return levels[d.expectedAssertion && (d.passed ?? 0) > 0 ? 0 : levels.length - 1].score;
-}
 
 // ===== Audit Logging =====
 
@@ -123,9 +116,9 @@ export default {
   signInWithGoogle, signInWithGitHub, signInWithEmail, signUpWithEmail, signOutUser,
   createUserProfile, getUserProfile,
   createTestCase, getTestCase, queryTestCases, updateTestCase, deleteTestCase,
-  createEvalRun, getEvalRun, getLatestEvalRun, queryEvalRunsByUser,
+  getEvalRun, getLatestEvalRun, queryEvalRunsByUser,
   createRubric, getRubric, getRubricsByOwner, updateRubric, deleteRubric,
-  createEvalRunWithRubric, getEvalRunWithRubric,
+  getEvalRunWithRubric,
   logAuditEvent, getAuditLogs,
   createChangelogEntry, getChangelogEntry,
   createFuzzSession, getFuzzSession, getFuzzSessionsByUser,

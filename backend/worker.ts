@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { setTimeout as pause } from 'node:timers/promises';
-import { candidate, drain, database } from './jobs';
+import { checkProvider, drain, database } from './jobs';
 
-candidate();
+checkProvider();
 let stopping = false;
 process.once('SIGTERM', () => { stopping = true; });
 process.once('SIGINT', () => { stopping = true; });

@@ -1,6 +1,6 @@
 # AetherFlow AI — Conversational AI Testing & Continuous Platform
 
-AetherFlow AI is a React and Express workspace for testing conversational assistants, reviewing sample evaluations and preparing releases.
+AetherFlow AI is a React and Express workspace for testing conversational assistants, evaluating real model responses and preparing releases.
 
 ## Documentation
 
@@ -12,9 +12,9 @@ AetherFlow AI is a React and Express workspace for testing conversational assist
 
 ## Key Platform Capabilities
 
-- **Chat sandbox:** Demo mode simulates vendors. Production requires a provisioned Firebase account and a configured Gemini model.
+- **Chat sandbox:** Send your own prompts to Gemini using a server-side provider key.
 - **No-Code Business Studio**: Empower non-technical business users (marketers, support leads, legal compliance officers) to build and test AI assistants using plain English templates.
-- **QA Eval Gate:** Run a server-defined Gemini suite, inspect redacted traces and replay saved cases. Demo scorecards are simulated.
+- **QA Eval Gate:** Enter your own questions and expected answers, inspect redacted traces and replay saved cases. Release approval requires a separate server-defined suite.
 - **Safety review:** Inspect five independent probes. Live responses require manual assessment.
 - **Release approval:** Verify a candidate against saved evidence and GitHub Actions, preview the changelog and record approval. Use `pnpm release:check` before deployment.
 
@@ -22,7 +22,7 @@ AetherFlow AI is a React and Express workspace for testing conversational assist
 
 ## Prerequisites
 
-- **Node.js**: Version 22.x or higher (`node -v`)
+- **Node.js**: Version 24 (`node -v`), including `node:sqlite`
 - **pnpm**: Version 12 (tested with Node 24)
 
 ---
@@ -41,13 +41,15 @@ pnpm install --frozen-lockfile
 ```
 
 ### 3. Configure Environment Variables
-Demo evaluations and chat require no credentials. For live requests follow [Production setup](docs/PRODUCTION.md).
+Set `GEMINI_API_KEY` in the server `.env`. `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. Provider requests may incur charges. Never select `.env` in the browser.
 
 ### 4. Run Development Server
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Select the generated `workspace.key` file from your home directory's `.aetherflow` folder. Its location is printed at startup. The server only accepts local connections. The browser keeps the credential in memory until you lock or reload.
+
+The local worker starts automatically. History and approvals persist in `~/.aetherflow/workspace.sqlite`. Keep this directory private. To rotate access, stop the server and move `workspace.key` out of the folder before restarting. Leave the SQLite file in place. For Firebase and GitHub Actions follow [Production setup](docs/PRODUCTION.md).
 
 ---
 
@@ -55,8 +57,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 - `npm run dev`: Starts the Express backend proxy server and Vite development middleware on port 3000.
 - `npm run build`: Bundles the React frontend for production deployment into `dist/`.
-- `npm run preview`: Previews the production bundle locally.
+- `pnpm local`: Serves the built frontend, authenticated local API and worker. Vite preview alone lacks the API.
 - `npm run lint`: Runs TypeScript typechecking (`tsc --noEmit`).
 - `pnpm eval:smoke`: Runs the offline API and evaluation tests.
 - `pnpm test:firestore`: Tests authorization, concurrency and approval with a local Firestore emulator.
-- `pnpm start`: Serves the built frontend and Express API. Run `pnpm worker` separately for live evaluation jobs.
+- `pnpm start`: Serves the built frontend and hosted Express API. Run `pnpm worker` separately. `pnpm dev:hosted` enables Vite for Firebase development.

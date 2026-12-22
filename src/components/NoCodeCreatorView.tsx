@@ -3,12 +3,12 @@ import { Sparkles, Bot, Send, CheckCircle2, MessageSquare, Briefcase, FileText, 
 
 import { api } from '../lib/api';
 
-export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
-  const [selectedTemplate, setSelectedTemplate] = useState<'support' | 'legal' | 'lead' | 'content'>('support');
-  const [customPrompt, setCustomPrompt] = useState(
-    'You are a friendly customer success specialist for an enterprise SaaS platform. Help users solve technical integration questions politely and concisely.'
-  );
-  const [testInput, setTestInput] = useState('How do I configure my webhook endpoints?');
+export const NoCodeCreatorView: React.FC = () => {
+  const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [customPrompt, setCustomPrompt] = useState('');
+  const [testInput, setTestInput] = useState('');
+  const [error,setError]=useState('');
+  const [model,setModel]=useState('');
   const [outputResult, setOutputResult] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -18,28 +18,24 @@ export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
       title: 'Customer Support Bot',
       icon: Headphones,
       prompt: 'You are an empathetic and precise customer support specialist for an enterprise cloud service. Provide clear troubleshooting steps.',
-      sampleInput: 'My SSL certificate expired. How do I renew it?',
     },
     {
       id: 'legal',
       title: 'Legal Clause Summarizer',
       icon: FileText,
       prompt: 'You are a corporate legal assistant. Summarize complex vendor contracts into 3 bullet points highlighting liability and indemnification risks.',
-      sampleInput: 'Vendor shall indemnify customer against all third-party IP infringement claims up to the total contract value.',
     },
     {
       id: 'lead',
       title: 'Sales Lead Qualifier',
       icon: Briefcase,
       prompt: 'You are an SDR manager. Analyze inbound prospect messages and score them from 1-10 on budget, authority, need, and timeline.',
-      sampleInput: 'We are looking to migrate 500 seats of our AI support pipeline next quarter. Budget is pre-approved.',
     },
     {
       id: 'content',
       title: 'Marketing Copywriter',
       icon: MessageSquare,
       prompt: 'You are a senior B2B SaaS copywriter. Convert technical product feature updates into engaging LinkedIn launch announcements.',
-      sampleInput: 'We just shipped automated CI/CD eval gating and Braintrust evaluation scoring for LLMs.',
     },
   ];
 
@@ -48,13 +44,15 @@ export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
     if (!testInput.trim() || isLoading) return;
 
     setIsLoading(true);
+    setError('');
     setOutputResult(null);
 
     try {
-      const data = await api<{text:string}>('chat',{message:testInput,systemInstruction:customPrompt},live);
+      const data = await api<{text:string;model:string}>('chat',{message:testInput,systemInstruction:customPrompt});
+      setModel(data.model);
       setOutputResult(data.text);
     } catch (err) {
-      setOutputResult(err instanceof Error ? err.message : 'Request failed.');
+      setError(err instanceof Error ? err.message : 'Request failed.');
     } finally {
       setIsLoading(false);
     }
@@ -92,9 +90,9 @@ export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
                 <div
                   key={tpl.id}
                   onClick={() => {
-                    setSelectedTemplate(tpl.id as any);
+                    setSelectedTemplate(tpl.id);
                     setCustomPrompt(tpl.prompt);
-                    setTestInput(tpl.sampleInput);
+                    setError('');
                     setOutputResult(null);
                   }}
                   className={`cursor-pointer border rounded-xl p-4 transition-all flex items-start gap-3 ${
@@ -150,7 +148,7 @@ export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
                 />
                 <button
                   type="submit"
-                  disabled={isLoading || !testInput.trim()}
+                  disabled={isLoading || !testInput.trim() || !customPrompt.trim()}
                   className="px-6 py-3 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-colors shadow-lg shadow-amber-600/20 flex items-center gap-2 shrink-0"
                 >
                   <Send className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
@@ -160,6 +158,7 @@ export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
             </div>
           </form>
 
+          {error && <p role="alert" className="text-rose-300">{error}</p>}
           {outputResult && (
             <div className="space-y-2 pt-4 border-t border-slate-800">
               <div className="flex items-center justify-between">
@@ -167,7 +166,7 @@ export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Assistant Response</span>
                 </span>
-                <span className="text-[10px] text-slate-500 font-mono">Powered by Gemini 4</span>
+                <span className="text-xs text-slate-300 font-mono">{model}</span>
               </div>
               <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
                 {outputResult}

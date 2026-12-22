@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { enqueue, execute, history, owned, database } from '../backend/jobs';
-import { policy } from '../backend/evidence';
+import { testPolicy } from './suite';
 import { preview, approve, verifyRelease } from '../backend/release';
 import { createApi } from '../backend/api';
 import { adminApp } from '../backend/jobs';
@@ -17,7 +17,7 @@ test('isolation, lease contention, bounded replay, preview and atomic approval',
   process.env.FIRESTORE_DATABASE_ID = '(default)';
   t.after(async () => {await database().terminate();});
   const uid = randomUUID();
-  const config = policy('a'.repeat(40),'fake');
+  const config = testPolicy('a'.repeat(40),'fake');
   const id = await enqueue(uid,config);
   const server = createApi().listen(0,'127.0.0.1');
   t.after(()=>server.close());

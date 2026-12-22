@@ -4,7 +4,7 @@
 
 A support lead drafts a returns assistant and supplies an example question. An engineer tests the instruction. QA checks the answer against the approved policy and inspects failures. A release lead reviews the candidate and prepares a changelog. Communications staff use that entry to draft announcements.
 
-The team can rehearse this journey with sample data or run the fixed returns-assistant suite in production mode. The table captures the initial product baseline and acceptance goals. The [HLD](HLD.md) and [functional checks](FRD.md) describe implementation status.
+Teams supply their own assistant instructions, questions and acceptance criteria. Both local and hosted workspaces use the configured Gemini model. The [HLD](HLD.md) and [functional checks](FRD.md) describe implementation status.
 
 ## Scope and acceptance
 

@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx server.ts --local",
+    "dev:hosted": "tsx server.ts",
+    "local": "tsx server.ts --production --local",
     "start": "tsx server.ts --production",
     "worker": "tsx backend/worker.ts",
     "release:check": "tsx backend/gate.ts",

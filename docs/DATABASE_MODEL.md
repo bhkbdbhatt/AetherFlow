@@ -3,7 +3,7 @@
 ## 1. Overview & Storage Architecture
 This is a design specification. Verify access and retention requirements against deployed rules and services. See the [low-level design](LLD.md) for the active read and write paths.
 
-- **Demo mode:** App loads bundled fixtures. Preferences persist in browser storage. Evaluation results and drafts remain in memory.
+- **Local workspace:** SQLite persists run snapshots, reports, previews, approvals and audit records in the current OS user's private workspace. The API uses the local file credential. No history is seeded.
 - **Production mode:** The authenticated API uses Firebase Admin. The worker claims jobs in `verifiedRuns`; final reports share the same document as the job. `releasePreviews` holds temporary drafts, `approvedReleases` stores approved entries by version, and `auditLog` records approvals. See [production setup](PRODUCTION.md) for retention and index requirements.
 
 Classification labels describe intended handling. Comments alone cannot enforce access. Review [security requirements](ARCHITECTURE.md) alongside [Firestore rules](../firestore.rules).

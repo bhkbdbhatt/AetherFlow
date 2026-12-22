@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, policy, verdict, eligible, claimable } from '../backend/evidence';
+import {testPolicy} from './suite';
 
-const config = policy('a'.repeat(40), 'fixture');
+const config = testPolicy('a'.repeat(40), 'fixture');
+test('require explicit nonempty cases and expected answers',()=>{
+  for (const value of [undefined,{}, {instruction:'test',cases:[]}, {instruction:'test',cases:[{prompt:'q',expected:''}]}])
+    assert.throws(()=>policy('a'.repeat(40),'model',value));
+});
 const passing = () => evaluate(config, async probe => probe.expected);
 
 test('grounding and injection fixtures produce structured, measured traces', async () => {

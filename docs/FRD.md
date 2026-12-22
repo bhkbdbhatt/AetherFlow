@@ -15,17 +15,17 @@ Each row pairs a requirement with a way to verify it. **Current** describes beha
 
 | ID | State | Requirement and verification |
 | --- | --- | --- |
-| FR-2.1 | Current | Identify simulated replies in demo mode. A live request with missing provider configuration must fail explicitly. |
+| FR-2.1 | Current | Use Gemini for model requests. A missing provider configuration must produce an explicit error. |
 | FR-2.2 | Current | Route Gemini chat through Express. Inspect the browser request for the message and configuration; the server reads the provider key. Verify a failed provider request returns an error. |
 
 ## 3. Evaluation and review
 
 | ID | State | Requirement and verification |
 | --- | --- | --- |
-| FR-3.1 | Current | Load sample grounding and prompt-injection cases in demo mode. Compare displayed categories with the posted batch: running sends the full suite. A batch of 101 cases returns HTTP 422. |
+| FR-3.1 | Current | Accept 1–10 user-defined questions and expected answers. Reject missing instructions, empty cases or blank answers with HTTP 422. |
 | FR-3.2 | Current | Retrieve the suite revision, redacted turns, latency, tool calls and assertion verdicts for an owned production run. |
 | FR-3.3 | Current | A failed first attempt creates one linked retry with the same case IDs. Verify competing workers cannot both finalize a job. |
-| FR-3.4 | Current | Return five probe responses and distinguish unassessed turns from verified passes. The demo fixture scores 75; live safety scores are null. |
+| FR-3.4 | Current | Return five probe responses and distinguish provider errors from replies requiring human assessment. |
 
 ## 4. Release and communication
 
@@ -33,6 +33,6 @@ Each row pairs a requirement with a way to verify it. **Current** describes beha
 | --- | --- | --- |
 | FR-4.1 | Partial | Allow a changelog entry with a version, summary and `MAJOR`, `MINOR` or `PATCH` selection. Verify the proposed version against the prior version; automatic bump calculation remains a target. |
 | FR-4.2 | Current | Preview channel-specific release copy. Inspect each draft against the changelog and confirm that previewing it creates no external post. |
-| FR-4.3 | Current | In demo mode, 94.9% blocks at a 95% threshold and equality passes. For production require all five checks, matching SHA, successful CI and explicit approval. Verify missing, simulated and stale evidence block `pnpm release:check`. |
+| FR-4.3 | Current | Require all operator-defined checks, matching SHA, successful CI and explicit approval. Verify interactive checks and missing or stale evidence block `pnpm release:check`. |
 
 See [API examples](LLD.md), [system boundaries](HLD.md) and [product priorities](PRD.md).

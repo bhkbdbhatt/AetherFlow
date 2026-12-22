@@ -1,32 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { ActiveTab, UserRole } from '../types';
-import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogIn, LogOut, Shield, User as UserIcon, Sparkles, Compass } from 'lucide-react';
-import { auth, signOut, onAuthStateChanged, User } from '../lib/firebase';
-import { LoginModal } from './LoginModal';
+import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogOut, Sparkles } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   userRole: UserRole;
-  appMode: 'demo' | 'production';
-  setAppMode: (mode: 'demo' | 'production') => void;
+  local:boolean;
+  lock:()=>void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRole, appMode, setAppMode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-
-  useEffect(() => {
-    return onAuthStateChanged(auth, setUser);
-  }, []);
-
-  const handleSignOut = async () => {
-    try {
-      await signOut(auth);
-    } catch (err) {
-      console.error('Sign-out error:', err);
-    }
-  };
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRole, local, lock }) => {
 
   return (
     <>
@@ -91,61 +75,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRol
             Growth Promoter
           </button>
 
-        </nav>
-
-        {/* Zone 3: Mode Toggle & Auth */}
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <button
-            onClick={() => {
-              const nextMode = appMode === 'demo' ? 'production' : 'demo';
-              setAppMode(nextMode);
-              localStorage.setItem('aetherflow_app_mode', nextMode);
-            }}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-colors flex items-center gap-1.5 ${appMode === 'production'
-              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
-              : 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm'
-              }`}
-            title="Toggle between Offline Demo Mode (JSON fixtures) and Live Production Mode (Firestore DB)"
-          >
-            <span className={`w-2 h-2 rounded-full ${appMode === 'production' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`}></span>
-            <span>{appMode === 'production' ? 'Production Mode' : 'Demo Mode'}</span>
+          <button onClick={()=>setActiveTab('docs')} className="flex items-center gap-1 whitespace-nowrap hover:text-white">
+            <BookOpen className="w-4 h-4"/> Docs Hub
           </button>
-
-          {user ? (
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5">
-              {user.photoURL ? (
-                <img src={user.photoURL} alt="Avatar" className="w-7 h-7 rounded-full" />
-              ) : (
-                <UserIcon className="w-4 h-4 text-indigo-400" />
-              )}
-              <div className="text-xs hidden sm:block">
-                <p className="font-bold text-white leading-tight">{user.displayName || user.email?.split('@')[0] || 'User'}</p>
-                <div className="flex items-center gap-1">
-                  <Shield className="w-3 h-3 text-amber-400" />
-                  <span className="text-[10px] text-amber-300 uppercase font-semibold">{userRole}</span>
-                </div>
-              </div>
-              <button
-                onClick={handleSignOut}
-                className="ml-2 p-1 text-slate-400 hover:text-white bg-slate-900 rounded-md border border-slate-800 transition-colors"
-                title="Sign Out"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setIsLoginModalOpen(true)}
-              className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In / SSO</span>
-            </button>
-          )}
+        </nav>
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <span className="text-sm text-slate-300">{local?'Local · SQLite':'Hosted · Firestore'} · {userRole}</span>
+          <button onClick={lock} className="flex items-center gap-2 text-sm px-3 py-2 rounded-lg border border-slate-700">
+            <LogOut className="w-4 h-4"/>{local?'Lock':'Sign out'}
+          </button>
         </div>
       </header>
 
-      <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} />
     </>
   );
 };

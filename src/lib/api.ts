@@ -1,17 +1,22 @@
-import { auth } from './firebase';
+let credential:(()=>Promise<string>)|undefined;
 
-export async function api<T>(path:string, body?:object, live=true, signal?:AbortSignal):Promise<T> {
-  const headers = new Headers();
-  if (live) {
-    const user = auth.currentUser;
-    if (!user) throw new Error('Sign in to use production features.');
-    headers.set('Authorization',`Bearer ${await user.getIdToken()}`);
-  }
+export function setCredential(getToken?:()=>Promise<string>) {
+  credential=getToken;
+}
+
+export async function api<T>(path:string,body?:object,signal?:AbortSignal):Promise<T> {
+  const getToken=credential;
+  if (!getToken) throw new Error('Unlock the workspace first.');
+  const token=await getToken();
+  if (credential!==getToken) throw new Error('Session changed.');
+  const headers=new Headers({Authorization:`Bearer ${token}`});
   if (body) headers.set('Content-Type','application/json');
-  const res = await fetch(`/api/${live?'':'demo/'}${path}`,{
-    method:body?'POST':'GET',headers,body:JSON.stringify(body),signal,
+  const response=await fetch(`/api/${path}`,{
+    method:body?'POST':'GET',headers,body:JSON.stringify(body),signal,redirect:'error',
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Request failed.');
+  if (!response.headers.get('content-type')?.includes('application/json'))
+    throw new Error('The API is unavailable. Check the application server.');
+  const data=await response.json();
+  if (!response.ok) throw new Error(data.error || 'Request failed.');
   return data;
 }

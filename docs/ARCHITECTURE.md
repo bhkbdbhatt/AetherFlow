@@ -44,7 +44,7 @@ AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwi
 | **Non-Personal** | `title`, `category`, `version`, `summary`, `items[]`, `displayName` (non-sensitive) | Stored and transmitted without redaction; standard error handling |
 | **PII** | `email`, `uid`, `userId` | Encouraged to minimize; stored per Firebase Auth binding; subject to deletion/export requests; not included in telemetry |
 | **Sensitive** | `prompt` (in testCases), `expectedAssertion`, `systemInstruction`, `fuzzSessions.turns.attackerPrompt` | Access restricted by RBAC; redaction in any user-facing error; logged sanitized only; deletion/exporet support in firmware |
-| **High-Sensitivity** | API keys, tokens, full system prompt | Never logged; never sent to client; `GEMINI_API_KEY` checked at runtime; simulated responses when absent; rotation via environment variable update |
+| **High-Sensitivity** | API keys, tokens, full system prompt | Keep provider credentials on the server. Run inputs are stored and readable by their owner. Never put credentials into assistant instructions. |
 
 ## 6. Abuse Cases — Next to Use Cases
 *For each feature, the foreseeable abuse case is documented alongside the use case. This is OWASP A06:2025 Insecure Design mitigation.*
@@ -61,7 +61,7 @@ AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwi
 - All secrets (`GEMINI_API_KEY`, API keys) come from **environment variables only**.
 - `.env.example` is committed with placeholders (`GEMINI_API_KEY="MY_GEMINI_API_KEY"`); real `.env*` files are **gitignored**.
 - Secrets are never committed to source code or git history.
-- At runtime: if `GEMINI_API_KEY` is absent, the server returns **simulated responses** (no external LLM call).
+- At runtime: missing `GEMINI_API_KEY` blocks generation. No substitute reply is returned.
 - Rotation: update the environment variable value and redeploy; never edit source files to hardcode new values.
 - A secret that reaches a remote is compromised the moment it lands: rotate first, then purge history.
 
@@ -75,27 +75,13 @@ AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwi
 ## 9. LLM Output Handling
 *LLM output is untrusted input (OWASP LLM05:2025). Never into `eval`, `SQL`, `innerHTML`, a shell, or a file path.*
 
-- Gemini API responses pass through `sanitizeLLMOutput()` before reaching the client.
-- The function strips `<script>` blocks, removes all remaining HTML tags, and encodes special characters (`&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;`, `"` → `&quot;`, `'` → `&#x27;`, `\` → `&#x5C;`).
-- System prompt is **not** a security boundary; permissions are enforced in code (RBAC, ownership checks).
-- Other vendors (OpenAI, Anthropic, Custom) return simulated responses with no external call, reducing attack surface.
-- Model output is validated against expected schemas before any downstream use.
-
-## 9. LLM Output Handling
-*LLM output is untrusted input (OWASP LLM05:2025). Never into `eval`, `SQL`, `innerHTML`, a shell, or a file path.*
-
-- Gemini API responses pass through `sanitizeLLMOutput()` before reaching the client.
-- The function strips `<script>` blocks, removes all remaining HTML tags, and encodes special characters (`&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;`, `"` → `&quot;`, `'` → `&#x27;`, `\` → `&#x5C;`).
-- System prompt is **not** a security boundary; permissions are enforced in code (RBAC, ownership checks).
-- Other vendors (OpenAI, Anthropic, Custom) return simulated responses with no external call, reducing attack surface.
-- Model output is validated against expected schemas before any downstream use.
+- Gemini responses are rendered as React text. Unexpected evaluation answers are redacted before storage. Permissions are enforced by the API. Only Gemini is supported.
 
 ## 10. Rubric Management
 *Custom evaluative criteria for LLM-as-a-judge scoring, enabling enterprise rubric authoring and rubric-based eval run scoring.*
 
 - **Rubric model** (Firestore `rubrics` collection): Each rubric has a name, description, and weighted criteria with scoring levels. Owners can create, update, and delete their own rubrics; others can read.
-- **Rubric-based eval scoring**: When an eval run references a rubricId, the `avgRubricScore` is computed via `computeRubricScore()` using the rubric's criteria instead of the default randomized scoring.
-- **Rubric lifecycle**: Rubrics are CRUD-enabled via the EvalGateView UI; ownership determines edit permissions. Versioning tracks rubric changes.
+- **Status**: Custom rubric scoring remains a design goal. The current runner compares actual responses to explicit expected answers and records provider errors separately.
 - **Rubric evaluation**: Criteria may include accuracy, completeness, coherence, and safety. Weights determine the contribution of each criterion to the final rubric score.
 - **Rubric visibility**: Public rubrics (read-only) can be shared across teams; private rubrics are owner-only.
 

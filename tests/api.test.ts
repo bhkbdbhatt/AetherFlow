@@ -12,7 +12,7 @@ test('only successful push CI for the selected candidate counts', () => {
   assert.equal(ciPassed({...run,event:'pull_request'},'abc'),false);
 });
 
-test('protect live operations and isolate the demo', async t => {
+test('require credentials and remove all simulated endpoints', async t => {
   const server = createApi().listen(0,'127.0.0.1');
   t.after(() => server.close());
   await once(server,'listening');
@@ -24,8 +24,6 @@ test('protect live operations and isolate the demo', async t => {
   for (const path of ['chat','eval/run','fuzz/run','ci/trigger','releases/approve']) {
     assert.equal((await request(path,{currentPassRate:100,role:'admin'})).status,401);
   }
-  assert.equal((await request('demo/eval/run',{testCases:Array(101).fill({})})).status,422);
-  assert.equal((await request('demo/ci/trigger',{currentPassRate:94.9})).status,200);
-  const demo = await (await request('demo/chat',{message:'hello'})).json();
-  assert.equal(demo.mode,'demo');
+  for (const route of ['eval/run','chat','ci/trigger','fuzz/run'])
+    assert.equal((await request(`demo/${route}`,{})).status,404);
 });

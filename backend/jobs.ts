@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { local } from './local';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { GoogleGenAI } from '@google/genai';
@@ -20,11 +22,18 @@ export function database() {
   return getFirestore(adminApp(),name);
 }
 
+export const modelId = () => process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+export function checkProvider() {
+  if (!process.env.GEMINI_API_KEY?.trim()) throw new Problem(503,'Configure GEMINI_API_KEY on the server.');
+}
 export function candidate(requireKey=true) {
-  const { CANDIDATE_SHA, GEMINI_MODEL, GEMINI_API_KEY } = process.env;
-  if (!CANDIDATE_SHA || !/^[a-f0-9]{40}$/.test(CANDIDATE_SHA) || !GEMINI_MODEL || (requireKey && !GEMINI_API_KEY))
-    throw new Problem(503,'Check the release SHA, model and provider configuration.');
-  return policy(CANDIDATE_SHA,GEMINI_MODEL);
+  const { CANDIDATE_SHA, EVAL_SUITE_PATH } = process.env;
+  if (requireKey) checkProvider();
+  if (!CANDIDATE_SHA || !/^[a-f0-9]{40}$/.test(CANDIDATE_SHA) || !EVAL_SUITE_PATH)
+    throw new Problem(503,'Configure CANDIDATE_SHA and EVAL_SUITE_PATH for release evaluations.');
+  try {
+    return policy(CANDIDATE_SHA,modelId(),JSON.parse(readFileSync(EVAL_SUITE_PATH,'utf8')));
+  } catch { throw new Problem(503,'Check the configured evaluation suite file.'); }
 }
 
 export async function generate(model:string, instruction:string, prompt:string) {
@@ -54,7 +63,8 @@ const runs = () => database().collection('verifiedRuns');
 
 export async function enqueue(uid:string, config:Policy) {
   const record = job(uid,config);
-  await runs().doc(record.id).create(record);
+  if (local) local.insert('runs',record.id,record);
+  else await runs().doc(record.id).create(record);
   return record.id;
 }
 
@@ -64,20 +74,31 @@ export function validId(id:unknown): asserts id is string {
 
 export async function owned(uid:string, id:unknown) {
   validId(id);
-  const record = (await runs().doc(id).get()).data() as Job|undefined;
+  const record = local ? local.read<Job>('runs',id) : (await runs().doc(id).get()).data() as Job|undefined;
   if (!record || record.userId !== uid) throw new Problem(404,'Run unavailable.');
   return record;
 }
 
 export async function history(uid:string) {
+  if (local) return local.list<Job>('runs',uid);
   const list = await runs().where('userId','==',uid).orderBy('created','desc').limit(25).get();
   return list.docs.map(d => d.data() as Job);
 }
 
 export async function execute(id:string, responder?:(p:Probe)=>Promise<string>) {
-  const ref = runs().doc(id);
+  const store = local;
   const lease = randomUUID();
-  const record = await database().runTransaction(async tx => {
+  const record = store ? store.atomic(()=>{
+    const current = store.read<Job>('runs',id);
+    if (!current || !claimable(current,Date.now())) return;
+    if (current.claims>=2) {
+      store.update('runs',id,{...current,state:'interrupted',due:undefined,lease:undefined});
+      return;
+    }
+    store.update('runs',id,{...current,state:'running',lease,claims:current.claims+1,due:Date.now()+300000});
+    return current;
+  }) : await database().runTransaction(async tx => {
+    const ref = runs().doc(id);
     const current = (await tx.get(ref)).data() as Job|undefined;
     if (!current || !claimable(current,Date.now())) return;
     if (current.claims >= 2) {
@@ -90,7 +111,17 @@ export async function execute(id:string, responder?:(p:Probe)=>Promise<string>) 
   if (!record) return;
   const {config} = record;
   const report = await evaluate(config,responder ?? (p => generate(config.model,config.instruction,p.prompt)));
-  await database().runTransaction(async tx => {
+  if (store) store.atomic(()=>{
+    const current = store.read<Job>('runs',id);
+    if (current?.lease!==lease) return;
+    store.update('runs',id,{...current,state:'complete',report,due:undefined,lease:undefined});
+    if (eligible(report,record.attempt)) {
+      const retry = job(record.userId,config,id);
+      store.insert('runs',retry.id,retry);
+    }
+  });
+  else await database().runTransaction(async tx => {
+    const ref = runs().doc(id);
     if ((await tx.get(ref)).get('lease') !== lease) return;
     tx.update(ref,{state:'complete',report,due:FieldValue.delete(),lease:FieldValue.delete()});
     if (eligible(report,record.attempt)) {
@@ -98,10 +129,16 @@ export async function execute(id:string, responder?:(p:Probe)=>Promise<string>) 
       tx.create(runs().doc(retry.id),retry);
     }
   });
-  console.info(JSON.stringify({event:'eval.completed',id,attempt:record.attempt,report}));
+  console.info(JSON.stringify({event:'eval.completed',id,attempt:record.attempt,passed:report.passed,
+    failed:report.failed,results:report.results.map(({id,latencyMs,verdict})=>({id,latencyMs,verdict}))}));
 }
 
 export async function drain() {
+  if (local) {
+    const pending = local.due();
+    for (const id of pending) await execute(id);
+    return pending.length;
+  }
   const pending = await runs().where('due','<=',Date.now()).orderBy('due').limit(5).get();
   for (const doc of pending.docs) await execute(doc.id);
   return pending.size;

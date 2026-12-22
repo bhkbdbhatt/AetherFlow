@@ -1,5 +1,19 @@
 # Production setup
 
+## Single-user local workspace
+
+With Node 24, run `pnpm install --frozen-lockfile`, set `GEMINI_API_KEY` in the server environment, and start `pnpm dev` or `npm run build` followed by `pnpm local`. Open the `127.0.0.1` URL printed by the server and select the generated `workspace.key`. The server binds exclusively to IPv4 loopback. Do not proxy this endpoint or expose the key. Local access grants administrative rights over that workspace.
+
+The embedded worker and SQLite database use `~/.aetherflow`. Local jobs are retained for 30 days, previews for 15 minutes; expired records are removed during worker scans. Keep the directory private with normal OS account permissions and disk encryption. The key authenticates access to the server; it does not encrypt the database. The browser holds it only in memory. To rotate it, stop the process and move the key out of that directory before restarting.
+
+No Firebase credentials are required locally. Use `pnpm exec tsx backend/gate.ts --local` to verify an approval in the same workspace. Hosted deployments never trust a local approval. `pnpm start` and `pnpm dev:hosted` require Firebase.
+
+## Evaluation input
+
+QA Eval Gate accepts 1–10 checks with an instruction (up to 10,000 characters) and `prompt` and `expected` strings (up to 2,000 characters each). Comparisons are case-sensitive and trim leading and trailing whitespace. These inputs persist with the run. Avoid secrets and private data. Workspace checks always use the reserved revision `workspace`.
+
+For release checks provide `EVAL_SUITE_PATH`, pointing to an operator-controlled JSON file outside public web roots. Its root object must contain `instruction` and a `cases` array of objects with `prompt`, `expected`, and optionally `category`. Use your actual acceptance criteria. Protect edits to this file and use identical content on the API and deployment checker. Set `CANDIDATE_SHA` to the tested revision. The approval policy requires every configured check to pass.
+
 ## Configure an isolated environment
 
 1. Use Node 24 and pnpm 12. Install with `pnpm install --frozen-lockfile`. Keep the TypeScript runtime (`tsx`) installed for the API, worker and gate. Package build scripts are disabled for the listed dependencies in `pnpm-workspace.yaml`.
@@ -13,7 +27,8 @@
 | Setting | Source |
 | --- | --- |
 | `FIREBASE_PROJECT_ID`, `FIRESTORE_DATABASE_ID` | Firebase project and database identifiers. Use `(default)` only for the default database. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Server secret and an available, verified model ID. Prefer a pinned version. The deployment check needs only the model ID. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Server secret and an available, verified model ID. Defaults to `gemini-4-hydrogen`. The deployment check needs only the model ID. |
+| `EVAL_SUITE_PATH` | Protected JSON file for release checks. Optional for chat and interactive evaluations. |
 | `CANDIDATE_SHA` | Lowercase 40-character commit SHA supplied by the trusted build system. Use the same immutable build for API, worker and deployment check. |
 | `GITHUB_REPOSITORY`, `GITHUB_WORKFLOW_ID` | `owner/repo` and numeric ID of the required push workflow. Protect workflow edits and the candidate branch. |
 | `GITHUB_TOKEN` | Read-only GitHub Actions access for the API and deployment check. |
