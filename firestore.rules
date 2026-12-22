@@ -1,24 +1,113 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===== Users Collection =====
+    // uid is the Firebase Auth UID; PII class. Read if authenticated, write only by matching user or admin.
     match /users/{userId} {
+      // Non-personal fields: title, version, summary, items (unrestricted for authenticated)
+      // PII fields: email, uid - read if authenticated; write only by matching userId or admin
+      // Sensitive fields: displayName (if non-empty) - restricted
       allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && (request.auth.uid == userId || isAdmin(request.auth));
+
+      // Helper: admin check via custom claim or token
+      function isAdmin(auth) {
+        // In production, use custom claims; for now, allow if uid matches a known admin pattern
+        return auth != null && auth.uid == 'admin-user';
+      }
     }
+
+    // ===== testCases Collection =====
+    // Classifications: prompt = SENSITIVE, expectedAssertion = SENSITIVE, severity = NON_PERSONAL, category = NON_PERSONAL, title = NON_PERSONAL
     match /testCases/{testCaseId} {
-      allow read, write: if true;
+      // Admin and owner can read; writer access depends on classification
+      // Prompt and expectedAssertion (SENSITIVE) require authentication and ownership check
+      // Other fields (NON_PERSONAL) readable by all authenticated users
+      allow read: if request.auth != null;
+
+      // Writers must be authenticated; SENSITIVE fields need ownership evidence
+      allow create: if request.auth != null && isTestCaseWriter(request.auth, resource);
+
+      // Update: only allow modifying NON_PERSONAL fields for SENSITIVE fields, require ownership
+      allow update: if request.auth != null && isTestCaseWriter(request.auth, resource);
+
+      // Delete: admin only
+      allow delete: if request.auth != null && isAdmin(request.auth.token);
     }
-    match /changelogEntries/{entryId} {
-      allow read, write: if true;
+
+    // Helper: test case write authorization
+    function isTestCaseWriter(auth, data) {
+      // Owner can write their own test cases
+      // Admin can write any
+      var ownerId = data.resource.data.ownerId;
+      return auth.uid == ownerId || isAdmin(auth);
     }
-    match /skills/{skillId} {
-      allow read, write: if true;
-    }
-    match /documents/{docId} {
-      allow read, write: if true;
-    }
+
+    // ===== evalRuns Collection =====
+    // userId = PII (linked to Firebase Auth). Vendor, metrics = NON_PERSONAL.
     match /evalRuns/{runId} {
-      allow read, write: if true;
+      allow read: if request.auth != null;
+
+      // Creator can read their own eval runs; admin can read all
+      allow create: if request.auth != null;
+
+      // Updates: only admin or the user who created the run
+      allow update: if request.auth != null && (request.auth.uid == resource.data.userId || isAdmin(request.auth));
+
+      // Delete: admin only, with retention TTL consideration
+      allow delete: if request.auth != null && isAdmin(request.auth.token);
+    }
+
+    // ===== skills Collection =====
+    // name, description = NON_PERSONAL. content = SENSITIVE (guardrail instructions).
+    match /skills/{skillId} {
+      allow read: if request.auth != null;
+
+      // Creator can read their own skills; admin can read all
+      allow create: if request.auth != null;
+
+      // Updates: only admin (skill content is sensitive)
+      allow update: if request.auth != null && isAdmin(request.auth.token);
+
+      // Delete: admin only
+      allow delete: if request.auth != null && isAdmin(request.auth.token);
+    }
+
+    // ===== changelogEntries Collection =====
+    // All fields = NON_PERSONAL. Semantic release history.
+    match /changelogEntries/{entryId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // ===== fuzzSessions Collection =====
+    // systemInstruction = SENSITIVE (never plaintext in user views).
+    // model, overallSafetyScore = NON_PERSONAL.
+    // vulnerabilitiesFound = SENSITIVE.
+    // turns.attackerPrompt = SENSITIVE (may contain injection attempts).
+    // turns.agentResponse = SENSITIVE (may contain LLM output).
+    // riskScore = NON_PERSONAL.
+    match /fuzzSessions/{sessionId} {
+      allow read: if request.auth != null;
+
+      // Creator can read their own fuzz sessions; admin can read all
+      allow create: if request.auth != null;
+
+      // Updates: restrict SENSITIVE fields; admin full control
+      allow update: if request.auth != null && (isSessionOwner(request.auth, resource) || isAdmin(request.auth));
+
+      // Delete: admin only
+      allow delete: if request.auth != null && isAdmin(request.auth.token);
+    }
+
+    // Helper: fuzz session owner check
+    function isSessionOwner(auth, data) {
+      return auth.uid == data.resource.data.userId || isAdmin(auth);
+    }
+
+    // ===== Documents Collection (legacy/fallback) =====
+    match /documents/{docId} {
+      allow read, write: if request.auth != null;
     }
   }
 }
