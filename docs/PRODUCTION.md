@@ -1,5 +1,20 @@
 # Production setup
 
+## Ports and processes
+
+The React frontend and Express API share one HTTP listener (`PORT`, default `3000`). Choose one row for your environment. Build with `npm run build` before using either built-app command.
+
+| Environment | Web process: frontend and `/api/*` | Evaluation worker |
+| --- | --- | --- |
+| Local development | `pnpm dev` | Included |
+| Local built app | `pnpm local` | Included |
+| Hosted development | `pnpm dev:hosted` | `pnpm worker` in another terminal |
+| Hosted built app | `pnpm start` | `pnpm worker` as a separate process |
+
+The hosted worker reads the Firestore queue and opens no HTTP port. It can run even when the web process already occupies port `3000`. A hosted UI can load and `/api/health` can return `ok` while evaluations remain queued if the worker is stopped.
+
+For hosted deployments behind a reverse proxy, route `/` and `/api/*` to the same web service and preserve the `/api` prefix. For example, public HTTPS on port `443` can forward to internal port `3000`. The browser uses one origin. Local workspaces accept only direct requests to `127.0.0.1` on the configured port.
+
 ## Single-user local workspace
 
 With Node 24, run `pnpm install --frozen-lockfile`, set `GEMINI_API_KEY` in the server environment, and start `pnpm dev` or `npm run build` followed by `pnpm local`. Open the `127.0.0.1` URL printed by the server and select the generated `workspace.key`. The server binds exclusively to IPv4 loopback. Do not proxy this endpoint or expose the key. Local access grants administrative rights over that workspace.
@@ -48,7 +63,7 @@ Run `pnpm worker` as a separate continuously scheduled process with CPU availabl
 
 For local integration tests set `FIRESTORE_EMULATOR_JAR` to a local Firestore emulator JAR (tested with 1.19.8 and Java 21), then run `pnpm test:firestore`. The harness starts a disposable emulator on `127.0.0.1:18782`. It uses synthetic identities and provider/CI fixtures. The smoke suite needs no credentials.
 
-For a live staging check, sign in as a provisioned engineer, switch to Production Mode and run the candidate suite in QA Eval Gate. Confirm the worker reports the intended model and revision. Review every trace, including retries. Use Release Captain to select the run, supply the public summary and inspect the preview. Confirm only after review. Verify a viewer cannot approve and a different account cannot access the original run.
+For a live staging check, sign in as a provisioned engineer and run the candidate suite in QA Eval Gate. Confirm the worker reports the intended model and revision. Review every trace, including retries. Use Release Captain to select the run, supply the public summary and inspect the preview. Confirm only after review. Verify a viewer cannot approve and a different account cannot access the original run.
 
 ## Enforce the decision
 

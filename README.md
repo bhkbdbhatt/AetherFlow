@@ -43,11 +43,20 @@ pnpm install --frozen-lockfile
 ### 3. Configure Environment Variables
 Set `GEMINI_API_KEY` in the server `.env`. `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. Provider requests may incur charges. Never select `.env` in the browser.
 
-### 4. Run Development Server
+### 4. Start the frontend and API together
+
+**One terminal and one port are enough locally.** [Express](server.ts) serves React at `/` and the API at `/api/*`. During development, Vite runs inside Express. Start both with:
+
 ```bash
-npm run dev
+pnpm dev
 ```
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Select the generated `workspace.key` file from your home directory's `.aetherflow` folder. Its location is printed at startup. The server only accepts local connections. The browser keeps the credential in memory until you lock or reload.
+
+Check [http://127.0.0.1:3000/api/health](http://127.0.0.1:3000/api/health) for `"status": "ok"`. This checks the HTTP server only. You do not need a separate Vite server on port `5173`.
+
+**`EADDRINUSE` on port 3000:** `pnpm local` and `pnpm dev` each start the entire local app. Run only one at a time. To switch, press `Ctrl+C` in the terminal running the first server before starting the other.
+
+If another application needs port `3000`, set `PORT=3100` in `.env` and restart. Open `http://127.0.0.1:3100` for the app and `http://127.0.0.1:3100/api/health` for the health check. The frontend uses relative API paths, so both move together. Use `127.0.0.1` locally because the workspace validates the request host.
 
 The local worker starts automatically. History and approvals persist in `~/.aetherflow/workspace.sqlite`. Keep this directory private. To rotate access, stop the server and move `workspace.key` out of the folder before restarting. Leave the SQLite file in place. For Firebase and GitHub Actions follow [Production setup](docs/PRODUCTION.md).
 

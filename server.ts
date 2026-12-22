@@ -26,7 +26,16 @@ if (production) {
 }
 const port = Number(process.env.PORT) || 3000;
 const host = workspace ? '127.0.0.1' : '0.0.0.0';
+function onStartupError(error: NodeJS.ErrnoException) {
+  if (error.code !== 'EADDRINUSE') throw error;
+  const alternate = port === 3100 ? 3101 : 3100;
+  console.error(`Port ${port} is already in use. Stop the existing server with Ctrl+C or set PORT=${alternate} in .env and restart.`);
+  // Vite's file watchers would otherwise keep the failed startup alive.
+  process.exit(1);
+}
+server.once('error', onStartupError);
 server.listen(port,host,() => {
+  server.off('error', onStartupError);
   console.log(`Server running on http://${workspace?host:'localhost'}:${port}`);
   if (!workspace) return;
   console.log(`Unlock with ${workspace.keyPath}`);
