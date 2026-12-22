@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AetherFlow AI — Conversational AI Testing &amp; Continuous Platform</title>
+  <meta name="description"
+    content="Full-stack conversational AI evaluation, multi-turn simulation, red-teaming, and release platform for teams." />
+  <meta property="og:title" content="AetherFlow AI — Conversational AI Testing &amp; Continuous Platform" />
+  <meta property="og:description"
+    content="Full-stack conversational AI evaluation, multi-turn simulation, red-teaming, and release platform for teams." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AetherFlow AI" />
+  <meta name="twitter:description" content="Full-stack conversational AI evaluation platform" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#06070d',
+            surface: '#0d101b',
+            accent: '#a78bfa',
+            neon: '#e879f9',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #06070d;
+      --surface: #0d101b;
+      --accent: #a78bfa;
+      --neon: #e879f9;
+      --border: rgba(148, 163, 184, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    /* Subtle grid + ambient glow background */
+    .hero-grid {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 35%, transparent 100%);
+    }
+
+    .text-gradient {
+      background: linear-gradient(120deg, #f8fafc 10%, #c4b5fd 55%, #f0abfc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .nav-link {
+      position: relative;
+    }
+
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: -4px;
+      width: 0;
+      height: 1.5px;
+      background: linear-gradient(90deg, var(--accent), var(--neon));
+      transition: width 0.25s ease;
+    }
+
+    .nav-link:hover::after {
+      width: 100%;
+    }
+
+    .btn-shimmer {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-shimmer::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+      transform: translateX(-100%);
+      transition: transform 0.6s ease;
+    }
+
+    .btn-shimmer:hover::before {
+      transform: translateX(100%);
+    }
+
+    .section-reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .section-reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .section-reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-obsidian text-slate-100 selection:bg-accent/30 selection:text-white">
+  <!-- Navigation -->
+  <header class="fixed top-0 left-0 right-0 z-50 bg-obsidian/80 backdrop-blur-xl border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-2.5 font-display font-bold text-xl tracking-tight text-white">
+        <span
+          class="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-violet-500/25">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+            <path d="M2 17l10 5 10-5" />
+            <path d="M2 12l10 5 10-5" />
+          </svg>
+        </span>
+        AetherFlow AI
+      </a>
+
+      <nav class="hidden md:flex items-center gap-8">
+        <a href="#features"
+          class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Features</a>
+        <a href="#plans"
+          class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Pricing</a>
+        <a href="#cta"
+          class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Contact</a>
+      </nav>
+
+      <div class="hidden md:flex items-center gap-3">
+        <a href="#plans"
+          class="btn-shimmer px-4 py-2 rounded-full bg-white text-obsidian font-display font-semibold text-sm hover:bg-slate-200 transition-colors">
+          Start Free
+        </a>
+      </div>
+
+      <button id="menuBtn" type="button"
+        class="md:hidden text-slate-300 hover:text-white p-2 rounded-lg border border-white/10 transition-colors"
+        aria-label="Toggle menu" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobileMenu"
+      class="hidden md:hidden bg-obsidian/95 backdrop-blur-xl border-b border-white/10 px-6 py-4 space-y-3">
+      <a href="#features" class="block text-sm font-medium text-slate-300 hover:text-white py-1">Features</a>
+      <a href="#plans" class="block text-sm font-medium text-slate-300 hover:text-white py-1">Pricing</a>
+      <a href="#cta" class="block text-sm font-medium text-slate-300 hover:text-white py-1">Contact</a>
+      <a href="#plans"
+        class="block text-center mt-2 px-4 py-2.5 rounded-full bg-white text-obsidian font-display font-semibold text-sm">
+        Start Free
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="relative min-h-[92vh] flex items-center justify-center pt-28 pb-20 px-6 overflow-hidden">
+      <!-- Ambient backdrop -->
+      <div class="hero-grid absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+      <div
+        class="absolute top-16 left-1/2 -translate-x-1/2 w-[780px] h-[420px] rounded-full bg-violet-600/20 blur-[120px] pointer-events-none"
+        aria-hidden="true"></div>
+      <div
+        class="absolute bottom-0 right-1/4 w-[420px] h-[300px] rounded-full bg-fuchsia-600/15 blur-[110px] pointer-events-none"
+        aria-hidden="true"></div>
+
+      <div class="relative max-w-5xl mx-auto text-center">
+        <div
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-violet-400/25 bg-violet-500/10 text-violet-200 text-xs font-medium mb-8">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Continuous Evaluation, Red-Teaming &amp; Release Gates
+        </div>
+
+        <h1
+          class="font-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.08] mb-6 text-gradient">
+          Test. Evaluate. Release.<br />
+          Conversational AI with Confidence
+        </h1>
+
+        <p class="text-base sm:text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-10">
+          Full-stack platform for AI evaluation, multi-turn simulation, red-teaming, and continuous release management.
+          From sandbox testing to production approval, AetherFlow ensures your assistants are safe, reliable, and
+          ship-ready.
+        </p>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="#plans"
+            class="btn-shimmer w-full sm:w-auto px-8 py-3.5 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white font-display font-semibold text-sm shadow-lg shadow-violet-500/25 hover:brightness-110 transition-all">
+            Get Started Free
+          </a>
+          <a href="#features"
+            class="w-full sm:w-auto px-8 py-3.5 rounded-full border border-white/15 bg-white/[0.03] text-slate-200 font-display font-medium text-sm hover:border-violet-400/50 hover:bg-white/[0.06] transition-all">
+            Explore Platform
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="section-reveal py-24 md:py-32 px-6">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-16">
+          <p class="text-xs uppercase tracking-[0.2em] text-violet-300 font-semibold mb-3">Platform Capabilities</p>
+          <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white mb-4">
+            Everything required to ship reliable AI agents
+          </h2>
+          <p class="text-slate-400">
+            Replace ad-hoc prompt checks with automated evaluations, adversarial probing, and auditable release
+            pipelines.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Card 1 -->
+          <div
+            class="group p-7 rounded-2xl bg-surface/80 border border-white/10 hover:border-violet-400/40 transition-all duration-300 hover:-translate-y-1">
+            <div
+              class="w-11 h-11 rounded-xl bg-violet-500/15 border border-violet-400/20 flex items-center justify-center mb-5 text-violet-300">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+            </div>
+            <h3 class="font-display text-xl font-semibold text-white mb-2.5">AI Evaluation</h3>
+            <p class="text-slate-400 text-sm leading-relaxed">
+              Comprehensive evaluation of model responses across test cases, categories, and severity levels. Measure
+              accuracy, safety, and efficiency.
+            </p>
+          </div>
+
+          <!-- Card 2 -->
+          <div
+            class="group p-7 rounded-2xl bg-surface/80 border border-white/10 hover:border-emerald-400/40 transition-all duration-300 hover:-translate-y-1">
+            <div
+              class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/20 flex items-center justify-center mb-5 text-emerald-300">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </div>
+            <h3 class="font-display text-xl font-semibold text-white mb-2.5">Multi-turn Simulation</h3>
+            <p class="text-slate-400 text-sm leading-relaxed">
+              Simulate complex conversation flows with multiple turns. Test entire dialogue sequences end-to-end,
+              tracking state and responses across turns.
+            </p>
+          </div>
+
+          <!-- Card 3 -->
+          <div
+            class="group p-7 rounded-2xl bg-surface/80 border border-white/10 hover:border-rose-400/40 transition-all duration-300 hover:-translate-y-1">
+            <div
+              class="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-400/20 flex items-center justify-center mb-5 text-rose-300">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+            <h3 class="font-display text-xl font-semibold text-white mb-2.5">Red-Teaming</h3>
+            <p class="text-slate-400 text-sm leading-relaxed">
+              Probe your AI assistants with adversarial prompts and safety tests. Five independent probes evaluate
+              vulnerability detection and risk scoring.
+            </p>
+          </div>
+
+          <!-- Card 4 -->
+          <div
+            class="group p-7 rounded-2xl bg-surface/80 border border-white/10 hover:border-fuchsia-400/40 transition-all duration-300 hover:-translate-y-1">
+            <div
+              class="w-11 h-11 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/20 flex items-center justify-center mb-5 text-fuchsia-300">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="18" r="3" />
+                <circle cx="6" cy="6" r="3" />
+                <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+                <line x1="6" y1="9" x2="6" y2="21" />
+              </svg>
+            </div>
+            <h3 class="font-display text-xl font-semibold text-white mb-2.5">Release Management</h3>
+            <p class="text-slate-400 text-sm leading-relaxed">
+              End-to-end release pipeline from evaluation to approval. GitHub Actions integration, version tracking, and
+              human approval gates.
+            </p>
+          </div>
+
+          <!-- Card 5 -->
+          <div
+            class="group p-7 rounded-2xl bg-surface/80 border border-white/10 hover:border-amber-400/40 transition-all duration-300 hover:-translate-y-1">
+            <div
+              class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/20 flex items-center justify-center mb-5 text-amber-300">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </div>
+            <h3 class="font-display text-xl font-semibold text-white mb-2.5">Audit &amp; Compliance</h3>
+            <p class="text-slate-400 text-sm leading-relaxed">
+              Immutable audit logging, role-based access control, and evidence trails for every evaluation and release
+              decision.
+            </p>
+          </div>
+
+          <!-- Card 6 -->
+          <div
+            class="group p-7 rounded-2xl bg-surface/80 border border-white/10 hover:border-cyan-400/40 transition-all duration-300 hover:-translate-y-1">
+            <div
+              class="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/20 flex items-center justify-center mb-5 text-cyan-300">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </div>
+            <h3 class="font-display text-xl font-semibold text-white mb-2.5">Analytics &amp; Reports</h3>
+            <p class="text-slate-400 text-sm leading-relaxed">
+              Latency metrics, token efficiency, semantic similarity, and detailed eval run reports with red-teaming
+              insights.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section id="plans" class="section-reveal py-24 md:py-32 px-6 border-t border-white/5 bg-surface/40">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-16">
+          <p class="text-xs uppercase tracking-[0.2em] text-violet-300 font-semibold mb-3">Pricing</p>
+          <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white mb-4">
+            Choose Your Path
+          </h2>
+          <p class="text-slate-400 text-base sm:text-lg">
+            Pick the plan that fits your workflow. Subscription plans for ongoing use, or a one-time purchase for
+            permanent access.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
+          <!-- Free -->
+          <div
+            class="relative flex flex-col p-7 rounded-2xl bg-surface border border-white/10 hover:border-white/25 transition-all">
+            <div class="mb-6">
+              <h3 class="font-display text-lg font-semibold text-white mb-1">Free</h3>
+              <p class="text-slate-400 text-xs mb-4">For individual evaluation sandboxes</p>
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-4xl font-bold text-white">$0</span>
+                <span class="text-slate-400 text-sm">/month</span>
+              </div>
+            </div>
+            <ul class="space-y-3 text-sm text-slate-300 flex-1 mb-8">
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>1 user</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Eval sandbox</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Multi-turn simulation</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Red-team probes</li>
+            </ul>
+            <button
+              class="w-full py-2.5 rounded-full border border-white/20 text-white font-display font-medium text-sm hover:bg-white/10 transition-colors">
+              Start Free
+            </button>
+          </div>
+
+          <!-- Pro -->
+          <div
+            class="relative flex flex-col p-7 rounded-2xl bg-gradient-to-b from-violet-950/60 to-surface border border-violet-400/50 shadow-xl shadow-violet-950/40">
+            <span
+              class="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white text-[11px] font-semibold tracking-wide">
+              Most Popular
+            </span>
+            <div class="mb-6">
+              <h3 class="font-display text-lg font-semibold text-white mb-1">Pro</h3>
+              <p class="text-violet-200/70 text-xs mb-4">For shipping teams &amp; CI/CD workflows</p>
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-4xl font-bold text-white">$29</span>
+                <span class="text-slate-400 text-sm">/month</span>
+              </div>
+            </div>
+            <ul class="space-y-3 text-sm text-slate-200 flex-1 mb-8">
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-violet-300 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>5 users</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-violet-300 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Unlimited evals</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-violet-300 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Advanced simulation</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-violet-300 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Full red-team suite</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-violet-300 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Release management</li>
+            </ul>
+            <button
+              class="btn-shimmer w-full py-2.5 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white font-display font-semibold text-sm hover:brightness-110 transition-all">
+              Subscribe Pro
+            </button>
+          </div>
+
+          <!-- Lifetime -->
+          <div
+            class="relative flex flex-col p-7 rounded-2xl bg-surface border border-emerald-500/35 hover:border-emerald-400/60 transition-all">
+            <span
+              class="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-semibold tracking-wide">
+              One-Time
+            </span>
+            <div class="mb-6">
+              <h3 class="font-display text-lg font-semibold text-white mb-1">Lifetime</h3>
+              <p class="text-slate-400 text-xs mb-4">Pay once, keep permanent access</p>
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-4xl font-bold text-emerald-300">$149</span>
+                <span class="text-slate-400 text-sm">one-time</span>
+              </div>
+            </div>
+            <ul class="space-y-3 text-sm text-slate-300 flex-1 mb-8">
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Unlimited users</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Lifetime access</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>All features included</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>No recurring fees</li>
+            </ul>
+            <button
+              class="w-full py-2.5 rounded-full bg-emerald-500 text-obsidian font-display font-semibold text-sm hover:bg-emerald-400 transition-colors">
+              Get Lifetime
+            </button>
+          </div>
+
+          <!-- Enterprise -->
+          <div
+            class="relative flex flex-col p-7 rounded-2xl bg-surface border border-white/10 hover:border-white/25 transition-all">
+            <div class="mb-6">
+              <h3 class="font-display text-lg font-semibold text-white mb-1">Enterprise</h3>
+              <p class="text-slate-400 text-xs mb-4">For regulated &amp; large-scale orgs</p>
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-3xl font-bold text-white">Custom</span>
+              </div>
+            </div>
+            <ul class="space-y-3 text-sm text-slate-300 flex-1 mb-8">
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Unlimited users</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>SLA guaranteed</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>On-premise deployment</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>Dedicated support</li>
+              <li class="flex items-center gap-2.5"><svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>API access</li>
+            </ul>
+            <button
+              class="w-full py-2.5 rounded-full border border-white/20 text-white font-display font-medium text-sm hover:bg-white/10 transition-colors">
+              Contact Sales
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section id="cta" class="section-reveal py-24 md:py-28 px-6">
+      <div
+        class="max-w-5xl mx-auto rounded-3xl p-10 sm:p-16 text-center bg-gradient-to-br from-violet-950/70 via-surface to-fuchsia-950/40 border border-violet-400/25 relative overflow-hidden">
+        <div class="relative z-10">
+          <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white mb-5">
+            Ready to test your AI assistants?
+          </h2>
+          <p class="text-slate-300 text-base sm:text-lg max-w-2xl mx-auto mb-9">
+            Join teams already evaluating and releasing AI with confidence. Get started with a free plan or reach out
+            for enterprise deployments.
+          </p>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <a href="#plans"
+              class="btn-shimmer w-full sm:w-auto px-8 py-3.5 rounded-full bg-white text-obsidian font-display font-semibold text-sm hover:bg-slate-200 transition-colors">
+              Get Started Free
+            </a>
+            <a href="mailto:hello@aetherflow.ai"
+              class="w-full sm:w-auto px-8 py-3.5 rounded-full border border-white/20 text-white font-display font-medium text-sm hover:border-violet-400/60 hover:bg-white/5 transition-all">
+              hello@aetherflow.ai
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="py-14 px-6 border-t border-white/10 bg-obsidian">
+    <div class="max-w-7xl mx-auto">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
+        <div class="lg:col-span-1">
+          <a href="#" class="font-display font-bold text-xl tracking-tight text-white inline-block mb-3">AetherFlow
+            AI</a>
+          <p class="text-slate-400 text-sm leading-relaxed">
+            Full-stack conversational AI evaluation, multi-turn simulation, red-teaming, and continuous release
+            platform.
+          </p>
+        </div>
+        <div>
+          <h4 class="font-display font-semibold text-sm text-white mb-4">Product</h4>
+          <ul class="space-y-2.5 text-sm text-slate-400">
+            <li><a href="#features" class="hover:text-white transition-colors">Features</a></li>
+            <li><a href="#plans" class="hover:text-white transition-colors">Pricing</a></li>
+            <li><a href="#cta" class="hover:text-white transition-colors">Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-display font-semibold text-sm text-white mb-4">Resources</h4>
+          <ul class="space-y-2.5 text-sm text-slate-400">
+            <li><a href="https://docs.aetherflow.ai" class="hover:text-white transition-colors">Documentation</a></li>
+            <li><a href="https://github.com/bhkbdbhatt/AetherFlow" class="hover:text-white transition-colors">GitHub</a>
+            </li>
+            <li><a href="#faq" class="hover:text-white transition-colors">FAQ</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-display font-semibold text-sm text-white mb-4">Company</h4>
+          <ul class="space-y-2.5 text-sm text-slate-400">
+            <li><a href="#" class="hover:text-white transition-colors">Blog</a></li>
+            <li><a href="#" class="hover:text-white transition-colors">Changelog</a></li>
+            <li><a href="mailto:hello@aetherflow.ai" class="hover:text-white transition-colors">Support</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-display font-semibold text-sm text-white mb-4">Legal</h4>
+          <ul class="space-y-2.5 text-sm text-slate-400">
+            <li><a href="#" class="hover:text-white transition-colors">Privacy</a></li>
+            <li><a href="#" class="hover:text-white transition-colors">Terms</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div
+        class="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <p>&copy; 2026 AetherFlow AI. All rights reserved.</p>
+        <div class="flex items-center gap-4">
+          <a href="#" aria-label="X / Twitter" class="hover:text-white transition-colors">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+            </svg>
+          </a>
+          <a href="#" aria-label="LinkedIn" class="hover:text-white transition-colors">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Mobile menu toggle
+    const menuBtn = document.getElementById('menuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+
+    menuBtn.addEventListener('click', () => {
+      const isOpen = !mobileMenu.classList.contains('hidden');
+      mobileMenu.classList.toggle('hidden');
+      menuBtn.setAttribute('aria-expanded', String(!isOpen));
+    });
+
+    mobileMenu.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        mobileMenu.classList.add('hidden');
+        menuBtn.setAttribute('aria-expanded', 'false');
+      });
+    });
+
+    // Scroll reveal observer
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    document.querySelectorAll('.section-reveal').forEach((section) => {
+      revealObserver.observe(section);
+    });
+  </script>
+</body>
+
+</html>
