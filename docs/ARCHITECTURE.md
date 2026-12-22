@@ -28,10 +28,10 @@ AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwi
 
 | Boundary | Source | Validation | Sanitization |
 |---|---|---|---|
-| **HTTP Request Body** | `POST /api/chat`, `/api/eval/run`, `/api/fuzz/run`, `/api/ci/trigger` | `validateString()` (min/max length, type check); `validateVendor()` whitelist; `validateModel()` non-empty check | `sanitizeLLMOutput()` for Gemini responses; error bodies generic |
-| **LLM Output** | Gemini API response (`/api/chat`) | Output length implicit in model config | `sanitizeLLMOutput()`: strips `<script>`, removes all HTML tags, encodes `& < > " \\'` |
-| **Vendor/Model Selection** | `req.body.vendor`, `req.body.model` | `validateVendor()`: `['gemini', 'openai', 'anthropic', 'custom']`; `validateModel()` non-empty string | N/A (internal routing only) |
-| **Test Case Payloads** | `POST /api/eval/run` testCases array | Array.isArray check; max 100 entries; each `tc.id` validated as string | N/A (results computed server-side) |
+| **HTTP Request Body** | Chat, probes, evaluations | JSON size and string length limits | Generic errors omit upstream bodies |
+| **LLM Output** | Provider response | Require complete text | Render as React text |
+| **Vendor/Model Selection** | `req.body.vendor` | `selectProvider()` accepts `gemini`, `openai`, `anthropic`, `custom` | Endpoint, key and model resolved server-side |
+| **Test Case Payloads** | `POST /api/eval/run` suite | 1–10 checks; server assigns IDs | Results computed server-side |
 | **Authentication Credentials** | Login form, SSO popups | `validateString()` on email/password; Firebase Auth provider validation | N/A (handled by Firebase Auth) |
 | **CI/CD Webhook Data** | `POST /api/ci/trigger` | `webhookUrl` type check; `minPassRate`/`currentPassRate` range validation (0-100) | N/A (validated URLs only, no fetch) |
 | **System Instructions** | `systemInstruction` in chat/fuzz requests | `validateString()` min/max length | N/A (passed to LLM as trusted system prompt — permissions enforced in code) |
@@ -59,9 +59,9 @@ AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwi
 
 ## 7. Secrets Management
 - All secrets (`GEMINI_API_KEY`, API keys) come from **environment variables only**.
-- `.env.example` is committed with placeholders (`GEMINI_API_KEY="MY_GEMINI_API_KEY"`); real `.env*` files are **gitignored**.
+- `.env.example` lists provider settings. Keep real credentials out of source control.
 - Secrets are never committed to source code or git history.
-- At runtime: missing `GEMINI_API_KEY` blocks generation. No substitute reply is returned.
+- Missing configuration blocks the selected provider. No substitute reply is returned.
 - Rotation: update the environment variable value and redeploy; never edit source files to hardcode new values.
 - A secret that reaches a remote is compromised the moment it lands: rotate first, then purge history.
 
@@ -75,7 +75,7 @@ AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwi
 ## 9. LLM Output Handling
 *LLM output is untrusted input (OWASP LLM05:2025). Never into `eval`, `SQL`, `innerHTML`, a shell, or a file path.*
 
-- Gemini responses are rendered as React text. Unexpected evaluation answers are redacted before storage. Permissions are enforced by the API. Only Gemini is supported.
+- Provider responses are rendered as React text. Unexpected evaluation answers are redacted before storage. Permissions are enforced by the API. Release evidence binds the provider and model, plus a fingerprint of the API root for custom endpoints.
 
 ## 10. Rubric Management
 *Custom evaluative criteria for LLM-as-a-judge scoring, enabling enterprise rubric authoring and rubric-based eval run scoring.*

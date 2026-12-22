@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { api, setCredential } from './lib/api';
-import type { ActiveTab, Session } from './types';
+import { providerNames, type ActiveTab, type ChatVendor, type Session } from './types';
 import { Navbar } from './components/Navbar';
 import { BuilderSandboxView } from './components/BuilderSandboxView';
 import { ProductionView } from './components/ProductionView';
@@ -13,6 +13,7 @@ export default function App() {
   const [tab,setTab]=useState<ActiveTab>('dashboard');
   const [access,setAccess]=useState<'local'|'firebase'>();
   const [session,setSession]=useState<Session>();
+  const [selection,setSelection]=useState<ChatVendor>();
   const [busy,setBusy]=useState(true);
   const [error,setError]=useState('');
   const [login,setLogin]=useState(false);
@@ -36,7 +37,7 @@ export default function App() {
         setSession(undefined);
         setCredential();
         setError('');
-        if (!user) {setBusy(false);return;}
+        if (!user) {setSelection(undefined);setBusy(false);return;}
         setBusy(true);
         setCredential(()=>user.getIdToken());
         try {
@@ -72,7 +73,7 @@ export default function App() {
 
   async function lock() {
     if (access==='firebase') await (await import('./lib/firebase')).auth.signOut();
-    setCredential();setSession(undefined);setTab('dashboard');
+    setCredential();setSession(undefined);setSelection(undefined);setTab('dashboard');
   }
 
   if (!session || !access) return <main className="min-h-screen bg-slate-950 grid place-items-center p-5 text-slate-100">
@@ -99,15 +100,26 @@ export default function App() {
     </section>
   </main>;
 
+  const provider=session.providers.find(p=>p.vendor===(selection ?? session.vendor))!;
   return <div className="min-h-screen bg-slate-950 text-slate-100">
     <Navbar activeTab={tab} setActiveTab={setTab} userRole={session.role} local={access==='local'} lock={lock}/>
     <main className="pb-16">
-      {!session.providerConfigured && <p role="alert" className="text-amber-300 text-center p-4">Configure GEMINI_API_KEY and restart the server to enable generation.</p>}
+      {session.role!=='viewer' && ['dashboard','builder','nocode','eval'].includes(tab) &&
+        <div className="border-b border-slate-800 px-5 py-3 flex gap-3 items-center flex-wrap justify-center text-sm">
+          <label htmlFor="provider" className="font-semibold">Workspace provider</label>
+          <select id="provider" className="max-w-full rounded-lg bg-slate-900 border border-slate-600 p-2"
+            value={provider.vendor} onChange={e=>setSelection(e.target.value as ChatVendor)}>
+            {session.providers.map(p=><option key={p.vendor} value={p.vendor} disabled={!p.configured}>
+              {providerNames[p.vendor]} · {p.configured?p.model:'Not configured'}
+            </option>)}
+          </select>
+          {!provider.configured && <span role="alert" className="text-amber-300">Select a configured provider or update the server .env and restart.</span>}
+        </div>}
       {tab==='docs'?<DocsHubView/>:
         tab==='builder' || tab==='nocode' ?
           session.role==='viewer'?<p className="text-center p-8">An engineer or administrator role is required for provider requests.</p>:
-          tab==='builder'?<BuilderSandboxView model={session.model}/>:<NoCodeCreatorView/> :
-          <ProductionView key={tab} tab={tab} session={session}/>}
+          tab==='builder'?<BuilderSandboxView {...provider}/>:<NoCodeCreatorView {...provider}/> :
+          <ProductionView key={tab} tab={tab} session={session} provider={provider}/>}
     </main>
   </div>;
 }

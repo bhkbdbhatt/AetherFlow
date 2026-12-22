@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Sparkles, Bot, Send, CheckCircle2, MessageSquare, Briefcase, FileText, Headphones } from 'lucide-react';
 
 import { api } from '../lib/api';
+import { providerNames, type ProviderOption } from '../types';
 
-export const NoCodeCreatorView: React.FC = () => {
+export const NoCodeCreatorView: React.FC<ProviderOption> = ({vendor,configured}) => {
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [customPrompt, setCustomPrompt] = useState('');
   const [testInput, setTestInput] = useState('');
@@ -41,15 +42,15 @@ export const NoCodeCreatorView: React.FC = () => {
 
   const handleRunNoCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!testInput.trim() || isLoading) return;
+    if (!configured || !testInput.trim() || isLoading) return;
 
     setIsLoading(true);
     setError('');
     setOutputResult(null);
 
     try {
-      const data = await api<{text:string;model:string}>('chat',{message:testInput,systemInstruction:customPrompt});
-      setModel(data.model);
+      const data = await api<{text:string;model:string}>('chat',{message:testInput,systemInstruction:customPrompt,vendor});
+      setModel(`${providerNames[vendor]} · ${data.model}`);
       setOutputResult(data.text);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed.');
@@ -148,7 +149,7 @@ export const NoCodeCreatorView: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  disabled={isLoading || !testInput.trim() || !customPrompt.trim()}
+                  disabled={!configured || isLoading || !testInput.trim() || !customPrompt.trim()}
                   className="px-6 py-3 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-colors shadow-lg shadow-amber-600/20 flex items-center gap-2 shrink-0"
                 >
                   <Send className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />

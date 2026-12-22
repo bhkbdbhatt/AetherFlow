@@ -15,8 +15,8 @@ Each row pairs a requirement with a way to verify it. **Current** describes beha
 
 | ID | State | Requirement and verification |
 | --- | --- | --- |
-| FR-2.1 | Current | Use Gemini for model requests. A missing provider configuration must produce an explicit error. |
-| FR-2.2 | Current | Route Gemini chat through Express. Inspect the browser request for the message and configuration; the server reads the provider key. Verify a failed provider request returns an error. |
+| FR-2.1 | Current | Support Gemini, OpenAI, Anthropic and OpenAI-compatible requests. Reject missing configuration and unknown vendors. |
+| FR-2.2 | Current | Route chat through Express. The browser selects a vendor and the server resolves the model, endpoint and credentials. Verify provider errors never trigger a vendor switch. |
 
 ## 3. Evaluation and review
 

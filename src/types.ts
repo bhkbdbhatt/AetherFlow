@@ -2,6 +2,8 @@ export type ActiveTab = 'dashboard' | 'nocode' | 'builder' | 'eval' | 'release' 
 
 export interface Session {
   role:UserRole;
+  vendor:ChatVendor;
+  providers:ProviderOption[];
   model:string;
   providerConfigured:boolean;
   releaseSuite:boolean;
@@ -9,6 +11,10 @@ export interface Session {
 }
 
 export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
+export type ProviderOption = {vendor:ChatVendor;model:string;configured:boolean};
+export const providerNames:Record<ChatVendor,string> = {
+  gemini:'Google Gemini',openai:'OpenAI',anthropic:'Anthropic',custom:'OpenAI-compatible',
+};
 
 export type UserRole = 'admin' | 'engineer' | 'viewer';
 

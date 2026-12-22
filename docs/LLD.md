@@ -9,9 +9,10 @@ Send JSON objects on POST. The API allows 100 requests per IP per 15 minutes per
 | Route | Input | Result |
 | --- | --- | --- |
 | `GET /api/health` | Public | `status`, `timestamp`; process liveness only |
-| `POST /api/chat` | `message`, `systemInstruction`, optional `vendor: "gemini"` | `mode`, `model`, `text`; single message, server-selected model |
-| `POST /api/fuzz/run` | `systemInstruction` | Five independent turns, latency, error or unassessed verdict; manual review required |
-| `POST /api/eval/run` | `{suite:{instruction,cases:[{prompt,expected}]}}` or `{}` | 202 `{id}` for a workspace check or, with an empty body object, the configured release suite. |
+| `GET /api/session` | Authenticated user | Default vendor, model, configuration flags and `providers` list with vendor, model and configured flag |
+| `POST /api/chat` | `message`, `systemInstruction`, optional `vendor` (`gemini`, `openai`, `anthropic`, `custom`) | `mode`, `vendor`, `model`, `text`; single message, server-selected model |
+| `POST /api/fuzz/run` | `systemInstruction`, optional `vendor` | Provider, model and five independent turns with latency and verdict; manual review required |
+| `POST /api/eval/run` | `{suite:{instruction,cases:[{prompt,expected}]},vendor?}` or `{}` | 202 `{id}` for a workspace check or, with an empty object, the configured release suite. |
 | `POST /api/eval/replay` | `{runId}` | 202 `{id}` for a fresh evaluation of the original saved configuration |
 | `GET /api/eval/runs` | Authenticated user | `{runs}`: newest 25 owned jobs, including state, configuration and available report |
 | `POST /api/ci/trigger` | `{runId, version, type, summary}` | Verified preview with `id`, revision, suite fingerprint and CI run ID. No webhook URL is accepted as evidence. |

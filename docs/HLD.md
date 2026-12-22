@@ -1,6 +1,6 @@
 # AetherFlow AI — High-Level Design (HLD)
 
-The release decision connects a Gemini evaluation, a deployed Git revision, a successful GitHub Actions workflow and a human approval. Interactive workspace checks are measured separately from trusted release evidence.
+The release decision connects a provider-specific evaluation, a deployed Git revision, a successful GitHub Actions workflow and a human approval. Interactive workspace checks are measured separately from trusted release evidence.
 
 ## System boundary
 
@@ -9,14 +9,14 @@ flowchart LR
     UI[React workspace] -->|Sign in| Auth[Firebase Authentication]
     UI -->|Local key| Local[Loopback API and worker]
     Local <--> SQLite[(Private SQLite workspace)]
-    Local --> Gemini
+    Local --> Provider
     Local --> GH
     UI -->|Firebase ID token| API[Express API]
     API -->|Verify identity and role| Auth
-    API -->|Chat and manual probes| Gemini[Gemini API]
+    API -->|Chat and manual probes| Provider[Selected model API]
     API <--> DB[(Firestore)]
     Worker[Evaluation worker] <-->|Claim and finalize jobs| DB
-    Worker --> Gemini
+    Worker --> Provider
     API -->|Verify push workflow| GH[GitHub Actions]
     Gate[Deployment check] --> DB
     Gate --> GH
@@ -39,7 +39,7 @@ sequenceDiagram
     participant API as Express
     participant DB as Firestore
     participant W as Worker
-    participant G as Gemini
+    participant G as Selected provider
     QA->>API: Start candidate evaluation
     API->>DB: Create owned job and suite snapshot
     API-->>QA: 202 and run ID

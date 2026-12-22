@@ -1,8 +1,9 @@
 import 'dotenv/config';
 import { setTimeout as pause } from 'node:timers/promises';
-import { checkProvider, drain, database } from './jobs';
+import { drain, database } from './jobs';
+import { providerOptions } from './providers';
 
-checkProvider();
+if (!providerOptions().some(p=>p.configured)) throw Error('Configure at least one AI provider.');
 let stopping = false;
 process.once('SIGTERM', () => { stopping = true; });
 process.once('SIGINT', () => { stopping = true; });

@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { createApi } from './backend/api';
 import { openWorkspace } from './backend/local';
 import { drain } from './backend/jobs';
+import { providerOptions } from './backend/providers';
 
 const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
 const workspace = process.argv.includes('--local') ? openWorkspace() : undefined;
@@ -42,7 +43,7 @@ server.listen(port,host,() => {
   let stopping = false;
   let timer:ReturnType<typeof setTimeout>;
   async function work() {
-    try { if (process.env.GEMINI_API_KEY?.trim()) await drain(); }
+    try { if (providerOptions().some(p=>p.configured)) await drain(); }
     catch {console.error('Local evaluation worker failed. Check workspace access.');}
     if (!stopping) timer=setTimeout(work,2500);
   }

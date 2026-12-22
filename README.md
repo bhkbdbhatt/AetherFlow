@@ -12,7 +12,7 @@ AetherFlow AI is a React and Express workspace for testing conversational assist
 
 ## Key Platform Capabilities
 
-- **Chat sandbox:** Send your own prompts to Gemini using a server-side provider key.
+- **Chat sandbox:** Choose Google Gemini, OpenAI, Anthropic or an OpenAI-compatible service such as Ollama.
 - **No-Code Business Studio**: Empower non-technical business users (marketers, support leads, legal compliance officers) to build and test AI assistants using plain English templates.
 - **QA Eval Gate:** Enter your own questions and expected answers, inspect redacted traces and replay saved cases. Release approval requires a separate server-defined suite.
 - **Safety review:** Inspect five independent probes. Live responses require manual assessment.
@@ -41,7 +41,16 @@ pnpm install --frozen-lockfile
 ```
 
 ### 3. Configure Environment Variables
-Set `GEMINI_API_KEY` in the server `.env`. `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. Provider requests may incur charges. Never select `.env` in the browser.
+Configure one or more providers in the server `.env` using [`.env.example`](.env.example). Set `AI_PROVIDER` to your preferred default. This also selects the release provider.
+
+| `AI_PROVIDER` | Settings |
+| --- | --- |
+| `gemini` (default) | `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to `gemini-4-hydrogen` |
+| `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL` (Chat Completions model) |
+| `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (Messages model) |
+| `custom` | `CUSTOM_BASE_URL`, `CUSTOM_MODEL`, optionally `CUSTOM_API_KEY` |
+
+Use a model ID available to your account. Restart the server after changes. Choose **Workspace provider** to switch between configured models for chat, probes and new workspace checks. Provider requests may incur charges. Keep secrets on the server. See [provider setup](docs/PRODUCTION.md#ai-providers) for Ollama and hosted workers.
 
 ### 4. Start the frontend and API together
 

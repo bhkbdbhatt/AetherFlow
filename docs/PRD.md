@@ -4,7 +4,7 @@
 
 A support lead drafts a returns assistant and supplies an example question. An engineer tests the instruction. QA checks the answer against the approved policy and inspects failures. A release lead reviews the candidate and prepares a changelog. Communications staff use that entry to draft announcements.
 
-Teams supply their own assistant instructions, questions and acceptance criteria. Both local and hosted workspaces use the configured Gemini model. The [HLD](HLD.md) and [functional checks](FRD.md) describe implementation status.
+Teams supply their own assistant instructions, questions and acceptance criteria. Local and hosted workspaces support Gemini, OpenAI, Anthropic and OpenAI-compatible services. The [HLD](HLD.md) and [functional checks](FRD.md) describe implementation status.
 
 ## Scope and acceptance
 

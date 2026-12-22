@@ -3,12 +3,10 @@ import { readFileSync } from 'node:fs';
 import { local } from './local';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { GoogleGenAI } from '@google/genai';
+import { generate, Problem, selectProvider } from './providers';
 import { claimable, eligible, evaluate, policy, type Policy, type Probe, type Report } from './evidence';
 
-export class Problem extends Error {
-  constructor(public status:number, message:string) { super(message); }
-}
+export { Problem };
 
 export function adminApp() {
   const projectId = process.env.FIREBASE_PROJECT_ID;
@@ -22,30 +20,14 @@ export function database() {
   return getFirestore(adminApp(),name);
 }
 
-export const modelId = () => process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
-export function checkProvider() {
-  if (!process.env.GEMINI_API_KEY?.trim()) throw new Problem(503,'Configure GEMINI_API_KEY on the server.');
-}
 export function candidate(requireKey=true) {
   const { CANDIDATE_SHA, EVAL_SUITE_PATH } = process.env;
-  if (requireKey) checkProvider();
+  const target=selectProvider(undefined,requireKey);
   if (!CANDIDATE_SHA || !/^[a-f0-9]{40}$/.test(CANDIDATE_SHA) || !EVAL_SUITE_PATH)
     throw new Problem(503,'Configure CANDIDATE_SHA and EVAL_SUITE_PATH for release evaluations.');
   try {
-    return policy(CANDIDATE_SHA,modelId(),JSON.parse(readFileSync(EVAL_SUITE_PATH,'utf8')));
+    return policy(CANDIDATE_SHA,target,JSON.parse(readFileSync(EVAL_SUITE_PATH,'utf8')));
   } catch { throw new Problem(503,'Check the configured evaluation suite file.'); }
-}
-
-export async function generate(model:string, instruction:string, prompt:string) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Problem(503,'Gemini is unavailable.');
-  const ai = new GoogleGenAI({apiKey,httpOptions:{timeout:20000,retryOptions:{attempts:1}}});
-  const answer = await ai.models.generateContent({
-    model, contents:prompt, config:{systemInstruction:instruction,temperature:0,maxOutputTokens:512},
-  });
-  if (answer.candidates?.[0]?.finishReason !== 'STOP' || !answer.text?.trim() || answer.functionCalls?.length)
-    throw new Problem(502,'Incomplete model response.');
-  return answer.text;
 }
 
 export type Job = {
@@ -110,7 +92,7 @@ export async function execute(id:string, responder?:(p:Probe)=>Promise<string>) 
   });
   if (!record) return;
   const {config} = record;
-  const report = await evaluate(config,responder ?? (p => generate(config.model,config.instruction,p.prompt)));
+  const report = await evaluate(config,responder ?? (p => generate(config,config.instruction,p.prompt)));
   if (store) store.atomic(()=>{
     const current = store.read<Job>('runs',id);
     if (current?.lease!==lease) return;

@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { Job } from '../../backend/jobs';
-import type { ChangelogEntry, Session } from '../types';
+import { providerNames, type ChangelogEntry, type Session, type ProviderOption } from '../types';
 import { api } from '../lib/api';
 import { GrowthPromoterView } from './GrowthPromoterView';
 
 type Release = Pick<ChangelogEntry,'version'|'summary'|'type'> & {revision:string; ci:number};
 type Preview = Release & {id:string; runId:string};
-type Props = {tab:'dashboard'|'eval'|'release'|'growth'; session:Session};
+type Props = {tab:'dashboard'|'eval'|'release'|'growth'; session:Session;provider:ProviderOption};
 const panel = 'rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-4 break-words';
 const action = 'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold hover:bg-indigo-500 disabled:opacity-50';
 const field = 'block mt-1 w-full rounded-lg bg-slate-950 border border-slate-600 p-2';
 
-export function ProductionView({tab,session}:Props) {
+export function ProductionView({tab,session,provider}:Props) {
   const [runs,setRuns] = useState<Job[]>([]);
   const [releases,setReleases] = useState<Release[]>([]);
   const [refresh,setRefresh] = useState(0);
@@ -95,9 +95,9 @@ export function ProductionView({tab,session}:Props) {
         e.preventDefault();
         const values=new FormData(e.currentTarget);
         const cases=values.getAll('prompt').map((prompt,i)=>({prompt,expected:values.getAll('expected')[i]}));
-        void submit('eval/run',{suite:{instruction:values.get('instruction'),cases}});
+        void submit('eval/run',{vendor:provider.vendor,suite:{instruction:values.get('instruction'),cases}});
       }}>
-        <h2 className="font-bold">Workspace checks · {session.model}</h2>
+        <h2 className="font-bold">Workspace checks · {providerNames[provider.vendor]} · {provider.model}</h2>
         <p className="text-sm text-slate-300">Each question runs independently. Answers must match exactly after trimming. Instructions, questions and expected answers are saved. A failed run retries once. Provider charges may apply.</p>
         <label className="block">Assistant instructions<textarea name="instruction" required maxLength={10000} className={field}/></label>
         {Array.from({length:count},(_,i)=><fieldset key={i} className="grid sm:grid-cols-2 gap-3">
@@ -107,11 +107,12 @@ export function ProductionView({tab,session}:Props) {
         <div className="flex gap-4 flex-wrap">
           <button type="button" disabled={count>=10} onClick={()=>setCount(count+1)}>Add check</button>
           {count>1 && <button type="button" onClick={()=>setCount(count-1)}>Remove last check</button>}
-          <button className={action} disabled={busy||active||!session.providerConfigured}>Run checks</button>
+          <button className={action} disabled={busy||active||!provider.configured}>Run checks</button>
         </div>
       </form>
       <div className={panel}>
-        <h2 className="font-bold">Release checks</h2>
+        <h2 className="font-bold">Release checks · {providerNames[session.vendor]} · {session.model}</h2>
+        {!session.providerConfigured && <p>Configure the release provider on the server to run these checks.</p>}
         {session.releaseSuite ? <button className={action} disabled={busy||active||!session.providerConfigured} onClick={()=>submit('eval/run',{})}>Run candidate suite</button> :
           <p>Configure EVAL_SUITE_PATH and CANDIDATE_SHA on the server to enable release checks. Workspace checks cannot authorize a release.</p>}
       </div>
@@ -134,7 +135,7 @@ export function ProductionView({tab,session}:Props) {
       <p>All checks must pass within 24 hours for the deployed revision. GitHub Actions is checked again on approval.</p>
       <label className="block">Evaluation run<select required name="runId" className={field}>
         <option value="">Select a completed run</option>
-        {runs.filter(r=>r.report && r.config.revision!=='workspace').map(r=><option key={r.id} value={r.id}>{r.id} · {r.report?.passed}/{r.report?.total}</option>)}
+        {runs.filter(r=>r.report && r.config.revision!=='workspace').map(r=><option key={r.id} value={r.id}>{r.id} · {providerNames[r.config.vendor ?? 'gemini']} · {r.config.model} · {r.report?.passed}/{r.report?.total}</option>)}
       </select></label>
       <div className="grid sm:grid-cols-2 gap-4">
         <label>Version<input required name="version" placeholder="v1.2.3" className={field}/></label>
@@ -149,12 +150,12 @@ export function ProductionView({tab,session}:Props) {
     {!loading && !error && !runs.length && tab!=='growth' && <p>No runs yet. Start a suite in QA Eval Gate.</p>}
     {runs.map(run=><article key={run.id} className={panel}>
       <h2 className="font-semibold">{run.state} · {new Date(run.created).toLocaleString()} · Attempt {run.attempt}</h2>
-      <p className="text-sm text-slate-300">Run {run.id} · {run.config.model} · Revision {run.config.revision}</p>
+      <p className="text-sm text-slate-300">Run {run.id} · {providerNames[run.config.vendor ?? 'gemini']} · {run.config.model} · Revision {run.config.revision}</p>
       {run.parentId && <p>Retry of {run.parentId}</p>}
       {run.report && <>
         <p>{run.report.passed}/{run.report.total} passed · {run.report.avgLatencyMs} ms average</p>
         {run.report.results.filter(r=>r.verdict==='error').map(r=>
-          <p key={r.id} className="text-amber-300">Check {r.id}: {r.providerStatus===429?'Provider quota exceeded':r.providerStatus===503?'Gemini temporarily unavailable':'Provider request failed'}</p>)}
+          <p key={r.id} className="text-amber-300">Check {r.id}: {r.providerStatus===429?'Provider quota exceeded':r.providerStatus===503?'Provider unavailable or unconfigured':'Provider request failed'}</p>)}
         <details><summary className="cursor-pointer">Inspect redacted trace</summary>
           <pre className="whitespace-pre-wrap break-all text-xs pt-3">{JSON.stringify(run.report,null,2)}</pre>
         </details>
@@ -177,6 +178,6 @@ function Dashboard({runs,latest,session}:{runs:Job[];latest?:Release;session:Ses
   return <>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">{metrics.map(([label,value])=>
       <div key={label} className={panel}><div className="text-sm text-slate-300">{label}</div><div className="text-xl font-bold">{value}</div></div>)}</div>
-    <p className="text-sm text-slate-300">Based on your latest 25 runs, including retries. Model: {session.model}. Release suite: {session.releaseSuite?'configured':'not configured'}. GitHub Actions: {session.ciConfigured?'configured':'not configured'}.</p>
+    <p className="text-sm text-slate-300">Based on your latest 25 runs across providers, including retries. Release provider: {providerNames[session.vendor]} · {session.model}. Release suite: {session.releaseSuite?'configured':'not configured'}. GitHub Actions: {session.ciConfigured?'configured':'not configured'}.</p>
   </>;
 }
