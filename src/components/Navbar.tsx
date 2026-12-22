@@ -1,49 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { ActiveTab, UserRole } from '../types';
 import { Cpu, Terminal, ShieldCheck, GitBranch, Rocket, BookOpen, LogIn, LogOut, Shield, User as UserIcon, Sparkles, Compass } from 'lucide-react';
-import { auth, signOut, onAuthStateChanged, User, db } from '../lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, signOut, onAuthStateChanged, User } from '../lib/firebase';
 import { LoginModal } from './LoginModal';
 
 interface NavbarProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   userRole: UserRole;
-  setUserRole: (role: UserRole) => void;
   appMode: 'demo' | 'production';
   setAppMode: (mode: 'demo' | 'production') => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRole, setUserRole, appMode, setAppMode }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRole, appMode, setAppMode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      if (currentUser) {
-        try {
-          const userDocRef = doc(db, 'users', currentUser.uid);
-          const userDoc = await getDoc(userDocRef);
-          if (userDoc.exists()) {
-            setUserRole(userDoc.data().role as UserRole);
-          } else {
-            const defaultRole: UserRole = 'engineer';
-            await setDoc(userDocRef, {
-              uid: currentUser.uid,
-              email: currentUser.email || '',
-              displayName: currentUser.displayName || currentUser.email?.split('@')[0] || 'User',
-              role: defaultRole,
-            });
-            setUserRole(defaultRole);
-          }
-        } catch (err) {
-          console.error('Error syncing user role:', err);
-        }
-      }
-    });
-    return () => unsubscribe();
-  }, [setUserRole]);
+    return onAuthStateChanged(auth, setUser);
+  }, []);
 
   const handleSignOut = async () => {
     try {
@@ -55,7 +30,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRol
 
   return (
     <>
-      <header className="flex items-center justify-between gap-8 px-6 py-4 bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
         {/* Zone 1: Single text element wordmark */}
         <div className="flex items-center gap-3 shrink-0">
           <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-500/30">
@@ -67,93 +42,69 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, userRol
         </div>
 
         {/* Zone 2: 4-5 concise single-line text navigation links */}
-        <nav className="hidden xl:flex items-center gap-5 text-sm font-medium text-slate-400">
+        <nav aria-label="Workspace" className="order-last flex w-full overflow-x-auto py-1 items-center gap-5 text-sm font-medium text-slate-400">
           <button
             onClick={() => setActiveTab('dashboard')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white ${
-              activeTab === 'dashboard' ? 'text-white font-semibold' : ''
-            }`}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white ${activeTab === 'dashboard' ? 'text-white font-semibold' : ''
+              }`}
           >
             Dashboard
           </button>
           <button
             onClick={() => setActiveTab('nocode')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-              activeTab === 'nocode' ? 'text-white font-semibold' : ''
-            }`}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${activeTab === 'nocode' ? 'text-white font-semibold' : ''
+              }`}
           >
             <Sparkles className="w-4 h-4 text-amber-400" />
             No-Code Studio
           </button>
           <button
             onClick={() => setActiveTab('builder')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-              activeTab === 'builder' ? 'text-white font-semibold' : ''
-            }`}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${activeTab === 'builder' ? 'text-white font-semibold' : ''
+              }`}
           >
             <Terminal className="w-4 h-4 text-indigo-400" />
             Continuous Builder
           </button>
           <button
             onClick={() => setActiveTab('eval')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-              activeTab === 'eval' ? 'text-white font-semibold' : ''
-            }`}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${activeTab === 'eval' ? 'text-white font-semibold' : ''
+              }`}
           >
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             QA Eval Gate
           </button>
           <button
             onClick={() => setActiveTab('release')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-              activeTab === 'release' ? 'text-white font-semibold' : ''
-            }`}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${activeTab === 'release' ? 'text-white font-semibold' : ''
+              }`}
           >
             <GitBranch className="w-4 h-4 text-amber-400" />
             Release Captain
           </button>
           <button
             onClick={() => setActiveTab('growth')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-              activeTab === 'growth' ? 'text-white font-semibold' : ''
-            }`}
+            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${activeTab === 'growth' ? 'text-white font-semibold' : ''
+              }`}
           >
             <Rocket className="w-4 h-4 text-rose-400" />
             Growth Promoter
           </button>
-          <button
-            onClick={() => setActiveTab('docs')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-              activeTab === 'docs' ? 'text-white font-semibold' : ''
-            }`}
-          >
-            <BookOpen className="w-4 h-4 text-sky-400" />
-            Docs Hub
-          </button>
-          <button
-            onClick={() => setActiveTab('roadmap')}
-            className={`transition-colors whitespace-nowrap shrink-0 hover:text-white flex items-center gap-1.5 ${
-              activeTab === 'roadmap' ? 'text-white font-semibold' : ''
-            }`}
-          >
-            <Compass className="w-4 h-4 text-cyan-400" />
-            Q1 Roadmap
-          </button>
+
         </nav>
 
         {/* Zone 3: Mode Toggle & Auth */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
           <button
             onClick={() => {
               const nextMode = appMode === 'demo' ? 'production' : 'demo';
               setAppMode(nextMode);
               localStorage.setItem('aetherflow_app_mode', nextMode);
             }}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-colors flex items-center gap-1.5 ${
-              appMode === 'production'
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
-                : 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm'
-            }`}
+            className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-colors flex items-center gap-1.5 ${appMode === 'production'
+              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
+              : 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm'
+              }`}
             title="Toggle between Offline Demo Mode (JSON fixtures) and Live Production Mode (Firestore DB)"
           >
             <span className={`w-2 h-2 rounded-full ${appMode === 'production' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`}></span>

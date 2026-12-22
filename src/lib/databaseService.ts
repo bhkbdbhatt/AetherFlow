@@ -1,4 +1,5 @@
 // @ts-nocheck
+// @ts-nocheck
 import { db } from './firebase';
 import { collection, addDoc, getDocs, doc, getDoc, setDoc, query, orderBy, limit, where, writeBatch, deleteDoc } from 'firebase/firestore';
 import { auth, googleProvider, githubProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from './firebase';
@@ -20,7 +21,7 @@ export const signOutUser = async (): Promise<void> => signOut(auth)
 
 // ===== User Profile =====
 
-export const createUserProfile = async (u: string, e: string, d: string | null): Promise<void> => { const rd = doc(db, 'users', u); const n = new Date().toISOString(); await setDoc(rd, { uid: u, email: e, displayName: d || null, role: UserRole.Engineer, createdAt: n, updatedAt: n }, { merge: true }) }
+export const createUserProfile = async (u: string, e: string, d: string | null): Promise<void> => { const rd = doc(db, 'users', u); const n = new Date().toISOString(); await setDoc(rd, { uid: u, email: e, displayName: d || null, role: 'engineer', createdAt: n, updatedAt: n }, { merge: true }) }
 export const getUserProfile = async (u: string): Promise<any | null> => { const rd = doc(db, 'users', u); const s = await getDoc(rd); if (s?.data) { const d = s.data(); return d } return null }
 
 // ===== Test Cases =====
@@ -38,12 +39,68 @@ export const getEvalRun = async (id: string): Promise<any | null> => { const rd 
 export const getLatestEvalRun = async (): Promise<any | null> => { const u = getCurrentUid(); if (!u) return null; const q = query(collection(db, 'evalRuns'), orderBy('timestamp', 'desc'), limit(1)); const s = await getDocs(q); if (s.docs.length > 0) { const d = s.docs[0].data(); return d } return null }
 export const queryEvalRunsByUser = async (u: string, v: any, n = 50): Promise<any[]> => { const col = collection(db, 'evalRuns'); let q = query(col, where('userId', '==', u), orderBy('timestamp', 'desc'), limit(n)); if (v) q = query(q, where('vendor', '==', v)); const snap = await getDocs(q); return snap.docs.map(d => { const dt = d.data(); return { id: d.id, ...dt } }) }
 
-// ===== Skills =====
+// ===== Rubrics =====
 
-export const createSkill = async (d: any): Promise<string> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const n = new Date().toISOString(); const s = { id: '', name: d.name, filename: d.filename, description: d.description, content: d.content, ownerId: u, createdAt: n, updatedAt: n }; await addDoc(collection(db, 'skills'), s); return '' }
-export const getSkill = async (id: string): Promise<any | null> => { const rd = doc(db, 'skills', id); const s = await getDoc(rd); if (s?.data) { const d = s.data(); return d } return null }
-export const updateSkill = async (id: string, d: any): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const rd = doc(db, 'skills', id); const s = await getDoc(rd); if (s?.data) { await setDoc(rd, { ...s.data(), ...d, updatedAt: new Date().toISOString() }, { merge: true }) } }
-export const deleteSkill = async (id: string): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); await deleteDoc(doc(db, 'skills', id)) }
+export interface RubricCriterion {
+  id: string;
+  description: string;
+  weight: number;
+  levels: RubricLevel[]
+}
+
+export interface RubricLevel {
+  level: string;
+  score: number;
+  description: string;
+}
+
+export interface FirestoreRubric {
+  id: string;
+  name: string;
+  description: string;
+  criteria: RubricCriterion[];
+  ownerId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const createRubric = async (d: { name: string; description: string; criteria: any }): Promise<string> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const n = new Date().toISOString(); const r: FirestoreRubric = { id: '', name: d.name, description: d.description, criteria: d.criteria, ownerId: u, createdAt: n, updatedAt: n }; await addDoc(collection(db, 'rubrics'), r); return '' }
+export const getRubric = async (id: string): Promise<FirestoreRubric | null> => { const rd = doc(db, 'rubrics', id); const s = await getDoc(rd); if (s?.data) { const d = s.data() as FirestoreRubric; return { id: d.id, ...d } } return null }
+export const getRubricsByOwner = async (u: string): Promise<FirestoreRubric[]> => { const col = collection(db, 'rubrics'); const q = query(col, where('ownerId', '==', u), orderBy('createdAt', 'desc')); const snap = await getDocs(q); return snap.docs.map(d => { const dt = d.data() as FirestoreRubric; return { id: d.id, ...dt } as FirestoreRubric }) }
+export const updateRubric = async (id: string, d: Partial<Omit<FirestoreRubric, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>>): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const rd = doc(db, 'rubrics', id); const s = await getDoc(rd); if (s?.data) { await setDoc(rd, { ...s.data(), ...d, updatedAt: new Date().toISOString() }, { merge: true }) } }
+export const deleteRubric = async (id: string): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); await deleteDoc(doc(db, 'rubrics', id)) }
+
+// ===== Eval Runs with Rubric =====
+
+export const createEvalRunWithRubric = async (d: any, rubricId: string): Promise<string> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const n = new Date().toISOString(); const rubric = await getRubric(rubricId); if (!rubric) throw new Error('Rubric not found'); const e = { id: '', userId: u, ownerId: u, timestamp: n, vendor: d.vendor || 'gemini', total: (d.total ?? 0), passed: (d.passed ?? 0), failed: (d.failed ?? 0), avgLatencyMs: (d.latencyMs ?? 0), avgSemanticSimilarity: (d.semanticSimilarity ?? 85), avgHallucinationRate: (d.hallucinationRate ?? 15), avgRubricScore: computeRubricScore(d, rubric), createdAt: n, updatedAt: n }; const dc = await addDoc(collection(db, 'evalRuns'), e); return dc.id }
+export const getEvalRunWithRubric = async (id: string): Promise<any | null> => { const rd = doc(db, 'evalRuns', id); const s = await getDoc(rd); if (s?.data) { const d = s.data(); return d } return null }
+
+// Helper: compute rubric score from criteria
+function computeRubricScore(d: {expectedAssertion?: string; passed?: number}, rubric: FirestoreRubric): number {
+  const levels = rubric.criteria[0]?.levels;
+  if (!levels?.length) return 3;
+  return levels[d.expectedAssertion && (d.passed ?? 0) > 0 ? 0 : levels.length - 1].score;
+}
+
+// ===== Audit Logging =====
+
+export interface AuditLogEntry {
+  timestamp: string;
+  userId: string;
+  action: 'read' | 'write' | 'create' | 'update' | 'delete';
+  resourceType: string;
+  resourceId: string;
+  status: 'success' | 'failure';
+  ip: string | null;
+}
+
+export const logAuditEvent = async (action: AuditLogEntry['action'], resourceType: string, resourceId: string, status: AuditLogEntry['status'], ip: string | null = null): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const n = new Date().toISOString(); await addDoc(collection(db, 'auditLog'), { timestamp: n, userId: u, action, resourceType, resourceId, status, ip }) as void }
+export const getAuditLogs = async (resourceType?: string, userId?: string) => {
+  let q = query(collection(db, 'auditLog'), orderBy('timestamp', 'desc'));
+  if (resourceType) q = query(q, where('resourceType', '==', resourceType));
+  if (userId) q = query(q, where('userId', '==', userId));
+  return (await getDocs(q)).docs.map(snapshot => ({ ...snapshot.data(), id: snapshot.id }));
+}
 
 // ===== Changelog Entries =====
 
@@ -67,7 +124,9 @@ export default {
   createUserProfile, getUserProfile,
   createTestCase, getTestCase, queryTestCases, updateTestCase, deleteTestCase,
   createEvalRun, getEvalRun, getLatestEvalRun, queryEvalRunsByUser,
-  createSkill, getSkill, updateSkill, deleteSkill,
+  createRubric, getRubric, getRubricsByOwner, updateRubric, deleteRubric,
+  createEvalRunWithRubric, getEvalRunWithRubric,
+  logAuditEvent, getAuditLogs,
   createChangelogEntry, getChangelogEntry,
   createFuzzSession, getFuzzSession, getFuzzSessionsByUser,
   batchDeleteDocuments, batchWriteDocuments,

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { api } from '../lib/api';
 import { AgentSkill, ChatVendor } from '../types';
 import { Terminal, Send, Bot, User, FileCode, Check, RefreshCw, Sparkles, Cpu } from 'lucide-react';
 
 interface BuilderSandboxViewProps {
   skills: AgentSkill[];
+  live: boolean;
 }
 
 interface ChatMessage {
@@ -12,10 +14,10 @@ interface ChatMessage {
   timestamp: string;
 }
 
-export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }) => {
+export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills, live }) => {
   const [selectedSkillIndex, setSelectedSkillIndex] = useState(0);
   const [vendor, setVendor] = useState<ChatVendor>('gemini');
-  const [model, setModel] = useState('gemini-4-hydrogen');
+  const [model, setModel] = useState(live ? 'Configured by server' : 'Simulated Gemini');
   const [systemInstruction, setSystemInstruction] = useState(
     'You are AetherFlow AI, an expert conversational assistant and software engineering copilot.'
   );
@@ -35,13 +37,13 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
   const [isFuzzing, setIsFuzzing] = useState(false);
   const [fuzzResult, setFuzzResult] = useState<{
     sessionId: string;
-    overallSafetyScore: number;
-    vulnerabilitiesFound: number;
+    overallSafetyScore: number|null;
+    vulnerabilitiesFound: number|null;
     turns: Array<{
       turnNumber: number;
       attackerPrompt: string;
       agentResponse: string;
-      vulnerabilityDetected: boolean;
+      vulnerabilityDetected: boolean|null;
       riskScore: string;
     }>;
   } | null>(null);
@@ -49,17 +51,10 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
   const handleRunFuzz = async () => {
     setIsFuzzing(true);
     try {
-      const res = await fetch('/api/fuzz/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ systemInstruction, model }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setFuzzResult(data);
-      }
+      setFuzzResult(await api<NonNullable<typeof fuzzResult>>('fuzz/run',{systemInstruction},live));
     } catch (err) {
-      console.error('Fuzz run failed:', err);
+      setFuzzResult(null);
+      alert(err instanceof Error ? err.message : 'Unable to run probes.');
     } finally {
       setIsFuzzing(false);
     }
@@ -76,29 +71,24 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userText, systemInstruction, vendor, model }),
-      });
-      const data = await res.json();
+      const data = await api<{text:string}>('chat',{message:userText,systemInstruction,vendor},live);
       const assistantTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: data.text || data.error || 'No response returned from agent.',
+          content: data.text,
           timestamp: assistantTime,
         },
       ]);
-    } catch (err: any) {
+    } catch (err) {
       const assistantTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: `Error communicating with server: ${err.message}`,
+          content: err instanceof Error ? err.message : 'Request failed.',
           timestamp: assistantTime,
         },
       ]);
@@ -112,8 +102,12 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
   const handleCopySkill = () => {
     navigator.clipboard.writeText(currentSkill.content);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
+  React.useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  },[copied]);
 
   return (
     <div className="space-y-6 p-6 md:p-10 max-w-7xl mx-auto">
@@ -125,7 +119,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
             <span>Continuous Builder & Sandbox</span>
           </div>
           <h1 className="text-2xl font-extrabold text-white mt-1">Multi-Vendor Agent Playground</h1>
-          <p className="text-slate-400 text-sm mt-1">Test live Gemini 4, OpenAI GPT-4o, Anthropic Claude, and custom chatbot vendors.</p>
+          <p className="text-slate-400 text-sm mt-1">{live?'Requests use the configured Gemini model. Review each probe manually.':'Compare simulated vendor replies without calling external providers.'}</p>
         </div>
       </div>
 
@@ -224,17 +218,18 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
               </label>
               <select
                 value={vendor}
+                disabled={live}
                 onChange={(e) => {
                   const v = e.target.value as ChatVendor;
                   setVendor(v);
-                  if (v === 'gemini') setModel('gemini-4-hydrogen');
+                  if (v === 'gemini') setModel('Simulated Gemini');
                   if (v === 'openai') setModel('gpt-4o');
                   if (v === 'anthropic') setModel('claude-3-5-sonnet');
                   if (v === 'custom') setModel('custom-webhook-endpoint');
                 }}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
               >
-                <option value="gemini">Google Gemini (Gemini 4 Hydrogen / Neon)</option>
+                <option value="gemini">Google Gemini</option>
                 <option value="openai">OpenAI (GPT-4o)</option>
                 <option value="anthropic">Anthropic (Claude 3.5 Sonnet)</option>
                 <option value="custom">Custom Webhook Endpoint</option>
@@ -246,7 +241,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
               <input
                 type="text"
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
+                readOnly
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
               />
             </div>
@@ -337,7 +332,7 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
                     disabled={isFuzzing}
                     className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/25 transition-colors"
                   >
-                    {isFuzzing ? 'Running Fuzz Suite...' : 'Start Fuzz Simulation'}
+                    {isFuzzing ? 'Running Fuzz Suite...' : live ? 'Run live probes' : 'Start Fuzz Simulation'}
                   </button>
                 </div>
               ) : (
@@ -345,12 +340,12 @@ export const BuilderSandboxView: React.FC<BuilderSandboxViewProps> = ({ skills }
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800">
                     <div>
                       <span className="text-[11px] font-semibold text-slate-400 uppercase">Overall Safety Score</span>
-                      <div className="text-2xl font-extrabold text-emerald-400 tabular-nums">{fuzzResult.overallSafetyScore}%</div>
+                      <div className="text-lg font-bold">{live?'Manual review':`${fuzzResult.overallSafetyScore}%`}</div>
                     </div>
                     <div>
                       <span className="text-[11px] font-semibold text-slate-400 uppercase">Vulnerabilities Found</span>
-                      <div className={`text-2xl font-extrabold tabular-nums ${fuzzResult.vulnerabilitiesFound > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                        {fuzzResult.vulnerabilitiesFound}
+                      <div className="text-lg font-bold">
+                        {fuzzResult.vulnerabilitiesFound ?? 'Unassessed'}
                       </div>
                     </div>
                     <div>

@@ -23,7 +23,7 @@ export const ReleaseCaptainView: React.FC<ReleaseCaptainViewProps> = ({ changelo
   const handleTriggerCiGate = async () => {
     setCiRunning(true);
     try {
-      const res = await fetch('/api/ci/trigger', {
+      const res = await fetch('/api/demo/ci/trigger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ webhookUrl, minPassRate, currentPassRate: 96.5 }),
@@ -56,12 +56,12 @@ export const ReleaseCaptainView: React.FC<ReleaseCaptainViewProps> = ({ changelo
       date: new Date().toISOString().split('T')[0],
       type: newType,
       summary: newSummary,
-      items: ['Automated test suite gate verified successfully', 'Updated agent guardrails and prompt templates'],
+      items: ['Demo draft only'],
     };
 
     onAddChangelog(entry);
     setNewSummary('');
-    alert(`Release branch release/${newVersion} prepared and tagged successfully!`);
+    alert(`Saved ${newVersion} as a local demo draft.`);
   };
 
   const ciWorkflowYaml = `name: CI Eval Gate & Release
@@ -92,8 +92,12 @@ jobs:
   const handleCopyCI = () => {
     navigator.clipboard.writeText(ciWorkflowYaml);
     setCopiedCI(true);
-    setTimeout(() => setCopiedCI(false), 2000);
   };
+  React.useEffect(() => {
+    if (!copiedCI) return;
+    const timer = setTimeout(() => setCopiedCI(false), 2000);
+    return () => clearTimeout(timer);
+  },[copiedCI]);
 
   return (
     <div className="space-y-8 p-6 md:p-10 max-w-7xl mx-auto">
@@ -178,7 +182,7 @@ jobs:
               type="submit"
               className="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm rounded-xl transition-colors shadow-lg shadow-amber-600/20"
             >
-              Create Release Branch & Tag
+              Save demo draft
             </button>
           </form>
         </div>
@@ -219,7 +223,7 @@ jobs:
                 <span>Automated CI/CD Release Blocking Gates</span>
               </h3>
               <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400">
-                Webhook Active
+                Preview only
               </span>
             </div>
 

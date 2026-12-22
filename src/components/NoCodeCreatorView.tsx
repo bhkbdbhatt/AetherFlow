@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Sparkles, Bot, Send, CheckCircle2, MessageSquare, Briefcase, FileText, Headphones } from 'lucide-react';
 
-export const NoCodeCreatorView: React.FC = () => {
+import { api } from '../lib/api';
+
+export const NoCodeCreatorView: React.FC<{live:boolean}> = ({live}) => {
   const [selectedTemplate, setSelectedTemplate] = useState<'support' | 'legal' | 'lead' | 'content'>('support');
   const [customPrompt, setCustomPrompt] = useState(
     'You are a friendly customer success specialist for an enterprise SaaS platform. Help users solve technical integration questions politely and concisely.'
@@ -49,20 +51,10 @@ export const NoCodeCreatorView: React.FC = () => {
     setOutputResult(null);
 
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: testInput,
-          systemInstruction: customPrompt,
-          vendor: 'gemini',
-          model: 'gemini-4-hydrogen',
-        }),
-      });
-      const data = await res.json();
-      setOutputResult(data.text || data.error || 'No response generated.');
-    } catch (err: any) {
-      setOutputResult(`Error: ${err.message}`);
+      const data = await api<{text:string}>('chat',{message:testInput,systemInstruction:customPrompt},live);
+      setOutputResult(data.text);
+    } catch (err) {
+      setOutputResult(err instanceof Error ? err.message : 'Request failed.');
     } finally {
       setIsLoading(false);
     }

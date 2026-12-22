@@ -1,19 +1,38 @@
-# Functional Requirements Document (FRD) — AetherFlow AI
+# AetherFlow AI — Functional Requirements (FRD)
 
-## 1. User Authentication & Authorization (RBAC)
-- **FR-1.1:** The platform shall support SSO sign-in via Google, GitHub, Microsoft, Apple, and Email/Password using Firebase Auth.
-- **FR-1.2:** The platform shall assign and store user RBAC roles (`admin`, `engineer`, `viewer`) in Firestore (`users/{uid}`).
-- **FR-1.3:** The platform shall restrict destructive actions (such as publishing semantic releases or editing guardrails) to users with `admin` or `engineer` roles.
+Each row pairs a requirement with a way to verify it. **Current** describes behavior present in the code. **Partial** identifies a gap in the end-to-end workflow. **Target** describes proposed behavior. These labels do not certify a deployed environment.
 
-## 2. Multi-Vendor Agent Playground
-- **FR-2.1:** The platform shall provide a chat sandbox allowing users to query Google Gemini, OpenAI GPT-4o, Anthropic Claude, and custom webhooks.
-- **FR-2.2:** The platform shall route all Gemini API calls securely through server-side Express proxy endpoints using `@google/genai`.
+## 1. Identity and access
 
-## 3. Automated QA Eval Gate
-- **FR-3.1:** The platform shall maintain pre-loaded RAG grounding and prompt-injection test probes.
-- **FR-3.2:** The platform shall execute evaluation runs and persist structured metrics (`evalRuns`) to Firestore.
-- **FR-3.3:** The `TestAutomationService` shall periodically poll Firestore eval runs and trigger automated re-runs upon detecting high-priority regressions.
+| ID | State | Requirement and verification |
+| --- | --- | --- |
+| FR-1.1 | Partial | Offer Google, GitHub, Microsoft, Apple and email/password via Firebase. In a configured project, test sign-in, cancellation and sign-out for each enabled method. |
+| FR-1.2 | Current | Use signed custom claims for `admin`, `engineer` and `viewer`. Verify that changing the onboarding persona or editing a profile cannot elevate privileges. |
+| FR-1.3 | Current | Restrict release approvals to admins and engineers. Verify that a viewer is denied by the API and that direct client writes are blocked. |
+| FR-1.4 | Partial | Verify denial of cross-user run access with two identities. Confirm TTL deletion separately in the deployed database. |
 
-## 4. Semantic Releases & Growth Promoter
-- **FR-4.1:** The platform shall calculate semantic version bumps (MAJOR, MINOR, PATCH) and curate release changelogs.
-- **FR-4.2:** The platform shall generate multi-channel marketing kits (DEV.to articles, GitHub release notes, X threads, LinkedIn posts).
+## 2. Assistant testing
+
+| ID | State | Requirement and verification |
+| --- | --- | --- |
+| FR-2.1 | Current | Identify simulated replies in demo mode. A live request with missing provider configuration must fail explicitly. |
+| FR-2.2 | Current | Route Gemini chat through Express. Inspect the browser request for the message and configuration; the server reads the provider key. Verify a failed provider request returns an error. |
+
+## 3. Evaluation and review
+
+| ID | State | Requirement and verification |
+| --- | --- | --- |
+| FR-3.1 | Current | Load sample grounding and prompt-injection cases in demo mode. Compare displayed categories with the posted batch: running sends the full suite. A batch of 101 cases returns HTTP 422. |
+| FR-3.2 | Current | Retrieve the suite revision, redacted turns, latency, tool calls and assertion verdicts for an owned production run. |
+| FR-3.3 | Current | A failed first attempt creates one linked retry with the same case IDs. Verify competing workers cannot both finalize a job. |
+| FR-3.4 | Current | Return five probe responses and distinguish unassessed turns from verified passes. The demo fixture scores 75; live safety scores are null. |
+
+## 4. Release and communication
+
+| ID | State | Requirement and verification |
+| --- | --- | --- |
+| FR-4.1 | Partial | Allow a changelog entry with a version, summary and `MAJOR`, `MINOR` or `PATCH` selection. Verify the proposed version against the prior version; automatic bump calculation remains a target. |
+| FR-4.2 | Current | Preview channel-specific release copy. Inspect each draft against the changelog and confirm that previewing it creates no external post. |
+| FR-4.3 | Current | In demo mode, 94.9% blocks at a 95% threshold and equality passes. For production require all five checks, matching SHA, successful CI and explicit approval. Verify missing, simulated and stale evidence block `pnpm release:check`. |
+
+See [API examples](LLD.md), [system boundaries](HLD.md) and [product priorities](PRD.md).

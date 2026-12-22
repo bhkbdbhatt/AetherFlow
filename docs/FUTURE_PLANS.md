@@ -1,5 +1,7 @@
 # Future Plans & Product Roadmap — AetherFlow AI
 
+These dates are planning targets. See the [HLD](HLD.md) for implemented behavior and the [PRD](PRD.md) for proposed production prerequisites.
+
 ## 1. Short-Term Roadmap (Q1 2027)
 - **Custom Rubric Builder**: Allow enterprise teams to author domain-specific LLM-as-a-judge evaluation criteria.
 - **Advanced RBAC & Audit Trails**: Granular permissions for Admin, Engineer, Release Captain, and Viewer roles with immutable audit logging.

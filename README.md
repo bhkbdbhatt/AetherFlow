@@ -1,23 +1,29 @@
 # AetherFlow AI — Conversational AI Testing & Continuous Platform
 
-AetherFlow AI is a platform-agnostic, production-grade conversational AI evaluation, multi-turn simulation, red-teaming, and release platform designed to run across any cloud provider (AWS, GCP, Azure, On-Premise) and integrate with any CI/CD pipeline (GitHub Actions, GitLab CI, Jenkins).
+AetherFlow AI is a React and Express workspace for testing conversational assistants, reviewing sample evaluations and preparing releases.
+
+## Documentation
+
+- **System design:** [High-level design](docs/HLD.md) · [Low-level design and API checks](docs/LLD.md) · [Production setup](docs/PRODUCTION.md)
+- **Requirements:** [Business](docs/BRD.md) · [Product](docs/PRD.md) · [Functional acceptance checks](docs/FRD.md)
+- **Reference:** [Security architecture](docs/ARCHITECTURE.md) · [Database model](docs/DATABASE_MODEL.md) · [Roadmap](docs/FUTURE_PLANS.md)
 
 ---
 
 ## Key Platform Capabilities
 
-- **Platform-Agnostic Multi-Vendor LLM Gateway**: Seamlessly benchmark and test models across Google Gemini, OpenAI GPT-4o, Anthropic Claude, and custom webhook endpoints.
+- **Chat sandbox:** Demo mode simulates vendors. Production requires a provisioned Firebase account and a configured Gemini model.
 - **No-Code Business Studio**: Empower non-technical business users (marketers, support leads, legal compliance officers) to build and test AI assistants using plain English templates.
-- **QA & Red-Team Eval Gate**: Measure Braintrust and LangSmith metrics including semantic similarity, hallucination rate, token efficiency, and rubric scoring.
-- **Adversarial Fuzzing Agent**: Automatically simulate multi-turn prompt injections, jailbreak attempts, and PII extraction against agent system instructions.
-- **Automated CI/CD Gating**: Enforce minimum passing thresholds and block production releases via webhooks and pipeline check runs.
+- **QA Eval Gate:** Run a server-defined Gemini suite, inspect redacted traces and replay saved cases. Demo scorecards are simulated.
+- **Safety review:** Inspect five independent probes. Live responses require manual assessment.
+- **Release approval:** Verify a candidate against saved evidence and GitHub Actions, preview the changelog and record approval. Use `pnpm release:check` before deployment.
 
 ---
 
 ## Prerequisites
 
 - **Node.js**: Version 22.x or higher (`node -v`)
-- **npm**: Version 10.x or higher (`npm -v`)
+- **pnpm**: Version 12 (tested with Node 24)
 
 ---
 
@@ -31,15 +37,11 @@ cd AetherFlow
 
 ### 2. Install Dependencies
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 ### 3. Configure Environment Variables
-Copy `.env.example` (or create a new `.env` file) in the project root:
-```env
-PORT=3000
-GEMINI_API_KEY=your_llm_provider_api_key_here
-```
+Demo evaluations and chat require no credentials. For live requests follow [Production setup](docs/PRODUCTION.md).
 
 ### 4. Run Development Server
 ```bash
@@ -55,3 +57,6 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - `npm run build`: Bundles the React frontend for production deployment into `dist/`.
 - `npm run preview`: Previews the production bundle locally.
 - `npm run lint`: Runs TypeScript typechecking (`tsc --noEmit`).
+- `pnpm eval:smoke`: Runs the offline API and evaluation tests.
+- `pnpm test:firestore`: Tests authorization, concurrency and approval with a local Firestore emulator.
+- `pnpm start`: Serves the built frontend and Express API. Run `pnpm worker` separately for live evaluation jobs.

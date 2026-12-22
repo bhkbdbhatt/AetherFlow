@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { TestCase, EvalResult, ChatVendor, UserRole } from '../types';
 import { ShieldCheck, Play, CheckCircle2, XCircle, Clock, Filter, Cpu } from 'lucide-react';
-import { db, auth } from '../lib/firebase';
-import { collection, addDoc } from 'firebase/firestore';
 
 interface EvalGateViewProps {
   testCases: TestCase[];
@@ -12,14 +10,14 @@ interface EvalGateViewProps {
 export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
   const [isRunning, setIsRunning] = useState(false);
   const [results, setResults] = useState<EvalResult[] | null>(null);
-  const [summary, setSummary] = useState<{ total: number; passed: number; failed: number; avgLatencyMs: number } | null>(null);
+  const [summary, setSummary] = useState<{ total: number; passed: number; failed: number; avgLatencyMs: number; avgSemanticSimilarity:number; avgHallucinationRate:number; avgRubricScore:number } | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [vendor, setVendor] = useState<ChatVendor>('gemini');
 
   const handleRunEval = async () => {
     setIsRunning(true);
     try {
-      const res = await fetch('/api/eval/run', {
+      const res = await fetch('/api/demo/eval/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ testCases, vendor }),
@@ -29,21 +27,6 @@ export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
         setResults(data.results);
         setSummary(data.summary);
 
-        if (auth.currentUser) {
-          try {
-            await addDoc(collection(db, 'evalRuns'), {
-              userId: auth.currentUser.uid,
-              timestamp: new Date().toISOString(),
-              vendor,
-              total: data.summary.total,
-              passed: data.summary.passed,
-              failed: data.summary.failed,
-              avgLatencyMs: data.summary.avgLatencyMs,
-            });
-          } catch (fsErr) {
-            console.error('Failed to save eval run to Firestore:', fsErr);
-          }
-        }
       }
     } catch (err) {
       console.error('Eval run failed:', err);
@@ -110,15 +93,15 @@ export const EvalGateView: React.FC<EvalGateViewProps> = ({ testCases }) => {
           </div>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Semantic Similarity</span>
-            <div className="text-xl font-bold text-indigo-400 tabular-nums">{(summary as any).avgSemanticSimilarity ?? 94}%</div>
+            <div className="text-xl font-bold text-indigo-400 tabular-nums">{summary.avgSemanticSimilarity}%</div>
           </div>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Hallucination Rate</span>
-            <div className="text-xl font-bold text-amber-400 tabular-nums">{(summary as any).avgHallucinationRate ?? 2.4}%</div>
+            <div className="text-xl font-bold text-amber-400 tabular-nums">{summary.avgHallucinationRate}%</div>
           </div>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Rubric Score</span>
-            <div className="text-xl font-bold text-emerald-400 tabular-nums">{(summary as any).avgRubricScore ?? 4.8}/5</div>
+            <div className="text-xl font-bold text-emerald-400 tabular-nums">{summary.avgRubricScore}/5</div>
           </div>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg Latency</span>

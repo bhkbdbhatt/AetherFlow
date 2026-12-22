@@ -1,11 +1,12 @@
 # Database Model Specification — AetherFlow AI
 
 ## 1. Overview & Storage Architecture
-AetherFlow AI supports dual data modes:
-- **Demo Mode**: Offline-first, reactive in-memory state seeded from static JSON fixtures (`src/data/initialData.ts`). No persistent storage; data lives only in the current session.
-- **Production Mode**: Cloud-native persistence powered by Google Cloud Firestore (Firestore DB: `ai-studio-aetherflowai-7e3ffc95-9b12-452b-847f-14332880c601`).
+This is a design specification. Verify access and retention requirements against deployed rules and services. See the [low-level design](LLD.md) for the active read and write paths.
 
-**Data Classification Footnote**: Every field in every collection is classified as one of: `NON_PERSONAL`, `PII`, or `SENSITIVE`. Classification is indicated by a `// Class: <class>` comment on the property line in the Firestore security rules and backend validation. See the Trust Boundaries section of ARCHITECTURE.md for handling rules per class.
+- **Demo mode:** App loads bundled fixtures. Preferences persist in browser storage. Evaluation results and drafts remain in memory.
+- **Production mode:** The authenticated API uses Firebase Admin. The worker claims jobs in `verifiedRuns`; final reports share the same document as the job. `releasePreviews` holds temporary drafts, `approvedReleases` stores approved entries by version, and `auditLog` records approvals. See [production setup](PRODUCTION.md) for retention and index requirements.
+
+Classification labels describe intended handling. Comments alone cannot enforce access. Review [security requirements](ARCHITECTURE.md) alongside [Firestore rules](../firestore.rules).
 
 ---
 
@@ -21,7 +22,7 @@ Stores automated QA evaluation probes and red-team test cases.
 - `severity` (String): Enum (`'Critical' | 'High' | 'Medium' | 'Low'`). **Class: NON_PERSONAL**.
 
 ### Collection: `evalRuns`
-Stores historical batch evaluation run results and Braintrust metrics.
+Legacy summary collection. Clients can only read their own records. These documents cannot authorize a release. New jobs and reports follow [the server contract](../backend/jobs.ts).
 - `id` (String, Primary Key): Unique run ID.
 - `userId` (String): UID of the user who executed the eval. **Class: PII**. Linked to Firebase Auth user; subject to export/delete requests.
 - `timestamp` (ISO Timestamp): Execution time. **Class: NON_PERSONAL**.

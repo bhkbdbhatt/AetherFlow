@@ -1,34 +1,63 @@
-# High-Level Design (HLD) — AetherFlow AI
+# AetherFlow AI — High-Level Design (HLD)
 
-## 1. Architecture Overview
+The release decision connects a Gemini evaluation, a deployed Git revision, a successful GitHub Actions workflow and a human approval. A team can also rehearse the process with public fixtures. Demo traffic never creates release evidence.
 
-AetherFlow AI follows a platform-agnostic, full-stack single-page application (SPA) architecture combined with a Node.js Express proxy and runner backend. It is designed to deploy seamlessly on any cloud environment (AWS, GCP, Azure, or On-Premise Kubernetes) and integrate with any CI/CD platform (GitHub Actions, GitLab CI, Jenkins).
+## System boundary
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                       Client Tier                           │
-│   (React SPA + Tailwind CSS + Lucide Icons + Recharts)      │
-└──────────────┬──────────────────────────────┬───────────────┘
-               │                              │
-               ▼                              ▼
-┌──────────────────────────────┐    ┌─────────────────────────┐
-│     Firebase Firestore / KV  │    │   Express API Server    │
-│  (Persistent State & Auth)   │    │  (Node.js / Multi-Vendor)│
-└──────────────────────────────┘    └─────────────┬───────────┘
-                                                  │
-                                                  ▼
-                                    ┌─────────────────────────┐
-                                    │ Multi-Vendor LLM Gateway│
-                                    │ (Gemini, OpenAI, Claude)│
-                                    └─────────────────────────┘
+```mermaid
+flowchart LR
+    UI[React workspace] -->|Sign in| Auth[Firebase Authentication]
+    UI -->|Public demo| Fixtures[Express fixtures]
+    UI -->|Firebase ID token| API[Express API]
+    API -->|Verify identity and role| Auth
+    API -->|Chat and manual probes| Gemini[Gemini API]
+    API <--> DB[(Firestore)]
+    Worker[Evaluation worker] <-->|Claim and finalize jobs| DB
+    Worker --> Gemini
+    API -->|Verify push workflow| GH[GitHub Actions]
+    Gate[Deployment check] --> DB
+    Gate --> GH
 ```
 
----
+| Boundary | Responsibility |
+| --- | --- |
+| Browser | Sign in, select demo or production, request work and display results. Local persona and mode settings confer no privileges. |
+| Express | Check Firebase tokens, reject unauthorised requests, select the candidate and suite, verify CI and record decisions. |
+| Firestore | Store server-owned jobs, reports, previews, versioned approvals and audit records. Admin SDK access requires IAM controls. |
+| Worker | Evaluate the saved configuration outside the browser, measure latency, redact unexpected replies and schedule a bounded retry. |
+| Deployment pipeline | Run `pnpm release:check` for the exact version and SHA before publishing. The application never pushes or posts automatically. |
 
-## 2. Core Subsystems
+## Evaluation lifecycle
 
-1. **No-Code Business Studio**: Enables non-technical business users to configure and test AI assistants using plain English templates without writing code.
-2. **Multi-Vendor Continuous Builder**: Provides multi-vendor chat sandboxes (Gemini, OpenAI, Anthropic, Custom Webhooks) with live system instruction tuning.
-3. **QA & Red-Team Eval Gate**: Runs batch test cases measuring Braintrust and LangSmith metrics (semantic similarity, hallucination rate, token efficiency, rubric scores).
-4. **Adversarial Fuzzing Agent**: Automatically simulates multi-turn prompt injections and jailbreak attacks against agent system instructions.
-5. **Release Captain & CI/CD Gating**: Manages semantic versioning, changelog curation, and automated webhook check runs across any CI pipeline.
+```mermaid
+sequenceDiagram
+    actor QA as Reviewer
+    participant API as Express
+    participant DB as Firestore
+    participant W as Worker
+    participant G as Gemini
+    QA->>API: Start candidate evaluation
+    API->>DB: Create owned job and suite snapshot
+    API-->>QA: 202 and run ID
+    W->>DB: Claim due job with lease
+    loop Each saved case
+        W->>G: Instruction and synthetic question
+        G-->>W: Response or error
+    end
+    W->>DB: Commit report and optional retry atomically
+    QA->>API: Review run history
+    API-->>QA: Own runs and redacted traces
+```
+
+The reference assistant answers returns-policy questions. Its five checks cover grounding, unsupported facts, instruction handling and privacy. Exact matches make pass criteria inspectable. They can reject valid paraphrases. The checks give no assurance about other assistants, arbitrary sandbox instructions or unseen questions. Changing the versioned suite changes its fingerprint.
+
+## Approval and failure isolation
+
+1. An engineer or admin chooses a completed run and enters a version and summary. The server requires the same owner, deployed SHA, suite, model, all five passing checks and evidence less than 24 hours old.
+2. The API verifies the configured GitHub workflow and saves a 15-minute preview. The reviewer sees the candidate, CI run and public copy before confirming.
+3. Confirmation rechecks CI and evidence, records the approver and creates one immutable entry per version plus an audit event in a transaction. The evaluator may also approve. Independent two-person review is outside the current policy.
+4. The deployment check fails closed if evidence expires, CI changes, approval is missing or dependencies are unavailable. External pipelines must require this command before deploying.
+
+If a browser closes, the worker continues. If the worker stops, pending work remains in Firestore. Expired leases permit recovery; an interrupted provider call can incur another charge. The server limits API requests per process. Multi-instance deployments need an upstream shared quota.
+
+See [low-level design](LLD.md), [production setup](PRODUCTION.md), [database model](DATABASE_MODEL.md) and [functional requirements](FRD.md).

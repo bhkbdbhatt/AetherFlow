@@ -1,39 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { ProjectDocument } from '../types';
-import { INITIAL_DOCUMENTS } from '../data/initialDocs';
-import { db } from '../lib/firebase';
-import { collection, getDocs, setDoc, doc } from 'firebase/firestore';
 import { FileText, BookOpen, Copy, Check, RefreshCw } from 'lucide-react';
 
 export const DocsHubView: React.FC = () => {
-  const [documents, setDocuments] = useState<ProjectDocument[]>(INITIAL_DOCUMENTS);
+  const documents:ProjectDocument[] = Object.entries(import.meta.glob<string>(
+    '../../docs/{HLD,LLD,PRD,BRD,FRD,RELEASE_NOTES}.md',{eager:true,query:'?raw',import:'default'}
+  )).map(([path,content])=>{
+    const filename = path.split('/').pop()!;
+    return {filename,id:filename.split('.')[0].toLowerCase(),title:content.split('\n')[0].slice(2),content};
+  });
   const [selectedDocId, setSelectedDocId] = useState<string>('prd');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
 
   useEffect(() => {
-    const fetchDocuments = async () => {
-      try {
-        const snapshot = await getDocs(collection(db, 'documents'));
-        if (snapshot.empty) {
-          // Seed initial documents into Firestore
-          for (const docItem of INITIAL_DOCUMENTS) {
-            await setDoc(doc(db, 'documents', docItem.id), docItem);
-          }
-          setDocuments(INITIAL_DOCUMENTS);
-        } else {
-          const fetched = snapshot.docs.map(d => d.data() as ProjectDocument);
-          setDocuments(fetched);
-        }
-      } catch (err) {
-        console.error('Error loading documents from Firestore:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchDocuments();
-  }, []);
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   const currentDoc = documents.find(d => d.id === selectedDocId) || documents[0];
 
@@ -41,16 +24,8 @@ export const DocsHubView: React.FC = () => {
     if (!currentDoc) return;
     navigator.clipboard.writeText(currentDoc.content);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[500px]">
-        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-8 p-6 md:p-10 max-w-7xl mx-auto">
@@ -63,7 +38,7 @@ export const DocsHubView: React.FC = () => {
           </div>
           <h1 className="text-3xl font-extrabold text-white">Project Requirements & Architecture Docs</h1>
           <p className="text-slate-400 text-sm max-w-2xl">
-            Live project documentation rendered from Markdown synchronized with Firestore.
+            Markdown specifications bundled with this build.
           </p>
         </div>
       </div>

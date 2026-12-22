@@ -26,8 +26,12 @@ export const GrowthPromoterView: React.FC<GrowthPromoterViewProps> = ({ promoKit
   const handleCopy = () => {
     navigator.clipboard.writeText(getCurrentContent());
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
+  React.useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  },[copied]);
 
   return (
     <div className="space-y-8 p-6 md:p-10 max-w-7xl mx-auto">

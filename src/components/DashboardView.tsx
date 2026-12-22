@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { ActiveTab, TestCase, ChangelogEntry, AgentSkill } from '../types';
 import { ShieldCheck, Terminal, GitBranch, Rocket, CheckCircle2, AlertTriangle, ArrowRight, Activity, Zap, LogIn, LogOut, User as UserIcon } from 'lucide-react';
 import { auth, googleProvider, signInWithPopup, signOut, onAuthStateChanged, User, db } from '../lib/firebase';
-import { collection, getDocs } from 'firebase/firestore';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 interface DashboardViewProps {
@@ -33,31 +32,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ setActiveTab, test
       setUser(currentUser);
     });
     return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    const fetchEvalRuns = async () => {
-      try {
-        const querySnapshot = await getDocs(collection(db, 'evalRuns'));
-        if (!querySnapshot.empty) {
-          const docsData = querySnapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-              run: data.timestamp ? new Date(data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Run',
-              latencyMs: Number(data.avgLatencyMs) || 200,
-              passRate: data.passed && data.total ? Number(((data.passed / data.total) * 100).toFixed(1)) : 94.2,
-            };
-          });
-          if (docsData.length > 0) {
-            setLatencyHistory(docsData.slice(-10));
-          }
-        }
-      } catch (err) {
-        // Silently fallback to default telemetry trend if collection is uninitialized
-        console.debug('Using default telemetry trend:', err);
-      }
-    };
-    fetchEvalRuns();
   }, []);
 
   const handleGoogleSignIn = async () => {

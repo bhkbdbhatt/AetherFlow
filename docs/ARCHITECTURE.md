@@ -1,5 +1,7 @@
 # System Architecture Document — AetherFlow AI
 
+**Implementation note:** The threat model below includes design goals and legacy flows. For runtime boundaries, see the [HLD](HLD.md), [API and worker contracts](LLD.md) and [production checklist](PRODUCTION.md). Production access uses Firebase custom claims and server-owned evidence. Client-authored run summaries and profile roles carry no release authority.
+
 ## 1. Architectural Overview
 AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwind CSS, Vite, Express, and Firebase (Firestore & Auth). The application incorporates **security-first design** with defense-in-depth controls at every trust boundary.
 
@@ -79,7 +81,25 @@ AetherFlow AI is a full-stack web application built on React, TypeScript, Tailwi
 - Other vendors (OpenAI, Anthropic, Custom) return simulated responses with no external call, reducing attack surface.
 - Model output is validated against expected schemas before any downstream use.
 
-## 10. Audit Logging — Security Events
+## 9. LLM Output Handling
+*LLM output is untrusted input (OWASP LLM05:2025). Never into `eval`, `SQL`, `innerHTML`, a shell, or a file path.*
+
+- Gemini API responses pass through `sanitizeLLMOutput()` before reaching the client.
+- The function strips `<script>` blocks, removes all remaining HTML tags, and encodes special characters (`&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;`, `"` → `&quot;`, `'` → `&#x27;`, `\` → `&#x5C;`).
+- System prompt is **not** a security boundary; permissions are enforced in code (RBAC, ownership checks).
+- Other vendors (OpenAI, Anthropic, Custom) return simulated responses with no external call, reducing attack surface.
+- Model output is validated against expected schemas before any downstream use.
+
+## 10. Rubric Management
+*Custom evaluative criteria for LLM-as-a-judge scoring, enabling enterprise rubric authoring and rubric-based eval run scoring.*
+
+- **Rubric model** (Firestore `rubrics` collection): Each rubric has a name, description, and weighted criteria with scoring levels. Owners can create, update, and delete their own rubrics; others can read.
+- **Rubric-based eval scoring**: When an eval run references a rubricId, the `avgRubricScore` is computed via `computeRubricScore()` using the rubric's criteria instead of the default randomized scoring.
+- **Rubric lifecycle**: Rubrics are CRUD-enabled via the EvalGateView UI; ownership determines edit permissions. Versioning tracks rubric changes.
+- **Rubric evaluation**: Criteria may include accuracy, completeness, coherence, and safety. Weights determine the contribution of each criterion to the final rubric score.
+- **Rubric visibility**: Public rubrics (read-only) can be shared across teams; private rubrics are owner-only.
+
+## 11. Audit Logging — Security Events
 *Per the Trace-First Design policy, every test runner adapter must emit structured JSON traces.*
 
 Security events logged with structured JSON (timestamp, userEmail, action, resource, status):
@@ -89,6 +109,7 @@ Security events logged with structured JSON (timestamp, userEmail, action, resou
 - LLM API error (model, vendor, error type)
 - Firestore security rule denial (uid, document path, reason)
 - CI/CD gate check (passRate, minPassRate, result)
+- **Rubric lifecycle events** (creation, update, deletion, assignment to eval run)
 
 Logs are written to `console.error`/`console.warn` with structured metadata. In production, forward to a log aggregation service (Cloud Logging, Datadog, etc.). No stack traces or internal error details are sent to clients.
 

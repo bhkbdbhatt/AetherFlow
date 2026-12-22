@@ -1,5 +1,27 @@
 {
   "entities": {
+    "VerifiedRun": {
+      "properties": {
+        "id": {"type":"string"},
+        "userId": {"type":"string"},
+        "state": {"type":"string"},
+        "attempt": {"type":"number"},
+        "config": {"type":"object"},
+        "report": {"type":"object"},
+        "due": {"type":"number"}
+      }
+    },
+    "ReleaseEvidence": {
+      "properties": {
+        "userId": {"type":"string"},
+        "version": {"type":"string"},
+        "revision": {"type":"string"},
+        "runId": {"type":"string"},
+        "suiteRevision": {"type":"string"},
+        "ci": {"type":"number"},
+        "summary": {"type":"string"}
+      }
+    },
     "UserProfile": {
       "properties": {
         "uid": { "type": "string", "maxLength": 100 },
@@ -57,6 +79,9 @@
   },
   "firestore": {
     "paths": {
+      "verifiedRuns/{runId}": {"entity":"VerifiedRun","description":"Server-owned job, immutable suite snapshot and final trace"},
+      "releasePreviews/{id}": {"entity":"ReleaseEvidence","description":"Private 15-minute preview"},
+      "approvedReleases/{version}": {"entity":"ReleaseEvidence","description":"Approved version and evidence references"},
       "users/{userId}": {
         "entity": "UserProfile",
         "description": "User RBAC roles and profiles"
