@@ -1,19 +1,19 @@
 export type ActiveTab = 'dashboard' | 'nocode' | 'builder' | 'eval' | 'release' | 'growth' | 'docs';
 
 export interface Session {
-  role:UserRole;
-  vendor:ChatVendor;
-  providers:ProviderOption[];
-  model:string;
-  providerConfigured:boolean;
-  releaseSuite:boolean;
-  ciConfigured:boolean;
+  role: UserRole;
+  vendor: ChatVendor;
+  providers: ProviderOption[];
+  model: string;
+  providerConfigured: boolean;
+  releaseSuite: boolean;
+  ciConfigured: boolean;
 }
 
 export type ChatVendor = 'gemini' | 'openai' | 'anthropic' | 'custom';
-export type ProviderOption = {vendor:ChatVendor;model:string;configured:boolean};
-export const providerNames:Record<ChatVendor,string> = {
-  gemini:'Google Gemini',openai:'OpenAI',anthropic:'Anthropic',custom:'OpenAI-compatible',
+export type ProviderOption = { vendor: ChatVendor; model: string; configured: boolean };
+export const providerNames: Record<ChatVendor, string> = {
+  gemini: 'Google Gemini', openai: 'OpenAI', anthropic: 'Anthropic', custom: 'OpenAI-compatible',
 };
 
 export type UserRole = 'admin' | 'engineer' | 'viewer';
@@ -32,6 +32,37 @@ export interface TestCase {
   prompt: string;
   expectedAssertion: string;
   severity: 'Critical' | 'High' | 'Medium' | 'Low';
+}
+
+/** Provider-agnostic test case schema for multi-model sandbox.
+ *  This schema does NOT include provider-specific fields (model names, API keys, endpoint URLs).
+ *  Translation layers convert this format to each provider's API format (Gemini, OpenAI, Custom).
+ */
+export interface SandboxTestCase {
+  /** The model identifier (e.g. model name or custom config reference) */
+  model: string;
+  /** Optional system instruction/prompt injected at the system level */
+  system_instruction?: string;
+  /** The user's main prompt/query */
+  user_prompt: string;
+  /** The expected assertion/criteria for evaluation */
+  expected_assertion: string;
+  /** Risk severity level */
+  severity: 'Critical' | 'High' | 'Medium' | 'Low';
+  /** Optional temperature for generation (0-1) */
+  temperature?: number;
+  /** Optional max tokens limit */
+  max_output_tokens?: number;
+  /** Timestamp of last execution */
+  lastExecutedAt?: number;
+  /** Result of last execution */
+  lastResult?: { passed: boolean; verdict: string; latencyMs: number; response: string };
+  /** Number of times executed */
+  executionCount?: number;
+  /** AI provider vendor */
+  vendor: 'gemini' | 'openai' | 'custom';
+  /** Document ID */
+  id?: string;
 }
 
 export interface EvalResult {

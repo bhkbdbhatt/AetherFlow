@@ -1,219 +1,176 @@
-# Task List: Security Hardening Implementation
+# Task List: Multi-Model Sandbox Environment
 
-## Overview
-Implement the security controls documented in the enhanced `docs/ARCHITECTURE.md` and `docs/DATABASE_MODEL.md` across the AetherFlow codebase. This plan bridges the gap between architectural documentation and code implementation.
+## Phase 1: Foundation
 
-## Phase 1: Foundation (Tasks 1-3)
+### Task 1: Design provider-agnostic test case YAML schema
+- **Description**: Create a YAML schema for test cases that includes inputs, expected outputs, and evaluation criteria without referencing specific provider APIs
+- **Acceptance criteria**:
+  - [ ] Schema defines: model, system_instruction, user_prompt, expected_assertion, severity
+  - [ ] Schema does NOT include: provider-specific fields (model names, API keys, endpoint URLs)
+  - [ ] Schema is valid YAML and can be parsed by existing config parser
+- **Dependencies**: None
+- **Files likely touched**: `src/lib/types.ts`, `src/lib/databaseService.ts`
+- **Estimated scope**: S (1-2 files)
 
-### Task 1: Firestore Security Rules — Data Classification Enforcement
-**Description:** Add Firestore security rules that enforce the data classifications documented in DATABASE_MODEL.md (NON_PERSONAL, PII, SENSITIVE, HIGH_SENSITIVITY). Rules must validate write operations based on field-level classification and RBAC roles.
-
-**Acceptance criteria:**
-- [ ] Security rules enforce `// Class: SENSITIVE` field access restricted to `admin` role
-- [ ] Security rules enforce `// Class: PII` field access subject to user's own `uid` match
-- [ ] Security rules allow `// Class: NON_PERSONAL` fields for all authenticated users
-- [ ] Security rules enforce `// Class: HIGH_SENSITIVITY` fields never read in user-facing queries
-- [ ] Rules compile without errors in Firebase console simulator
-- [ ] Existing test cases and evalRuns documents pass rule validation
-
-**Dependencies:** None
-
-**Files likely touched:**
-- `firestore.rules` (already exists, needs enhancement)
-
-**Estimated scope:** S (1 file, ~50-100 lines added)
-
----
-
-### Task 2: Audit Logging Structure — Structured JSON Events
-**Description:** Implement the audit logging framework documented in ARCHITECTURE.md Section 10. Add a centralized logging middleware that emits structured JSON for all security events, with production-forwarding capability.
-
-**Acceptance criteria:**
-- [ ] Middleware logs `timestamp`, `userEmail`, `action`, `resource`, `status` for every protected endpoint
-- [ ] Logs include security-specific events: auth success/failure, validation rejection, rate limit exceeded, LLM API error, Firestore security denial, CI/CD gate check
-- [ ] Production mode forwards logs to `console` with structured metadata format
-- [ ] Development mode displays logs in compact, readable format
-- [ ] No stack traces or internal error details appear in structured log output
-- [ ] Unit test verifies log structure for each event type
-
-**Dependencies:** None
-
-**Files likely touched:**
-- `src/middleware/auditLog.ts` (new file)
-- `src/index.ts` or `src/server.ts` (add middleware registration)
-
-**Estimated scope:** M (2-3 files, ~100-150 lines added)
-
----
-
-### Task 3: API Route Input Validation — Trust Boundary Completeness
-**Description:** Add input validation to all Express API routes per the trust boundaries documented in ARCHITECTURE.md Section 3. Ensure every external input is validated at the system perimeter with proper error responses.
-
-**Acceptance criteria:**
-- [ ] `POST /api/chat` validates `message`, `vendor`, `model`, `systemInstruction` via `validateString()`, `validateVendor()`, `validateModel()`
-- [ ] `POST /api/eval/run` validates `testCases` array (max 100), each `tc` has required fields
-- [ ] `POST /api/fuzz/run` validates `systemInstruction` via `validateString()`
-- [ ] `POST /api/ci/trigger` validates `webhookUrl` type, `minPassRate`/`currentPassRate` range (0-100)
-- [ ] All validation errors return 422 with structured detail errors
-- [ ] Generic error messages to users (no stack traces/internal details)
-- [ ] Existing test suite passes with validation in place
-
-**Dependencies:** None
-
-**Files likely touched:**
-- `server.ts` (enhance existing validation in API routes)
-
-**Estimated scope:** M (1 file, ~50-80 lines added/verified)
-
----
+### Task 2: Implement test case storage and retrieval
+- **Description**: Add Firestore collection and CRUD operations for provider-agnostic test cases
+- **Acceptance criteria**:
+  - [ ] Can create a test case via API
+  - [ ] Can retrieve a test case by ID
+  - [ ] Can list test cases with optional filters
+  - [ ] Test cases persist across sessions
+- **Dependencies**: Task 1
+- **Files likely touched**: `src/lib/databaseService.ts`, `server.ts`
+- **Estimated scope**: S (1-2 files)
 
 ## Checkpoint: Foundation
-- [ ] All tests pass
-- [ ] Application builds without errors
-- [ ] Core security features (auth validation, input sanitization) work end-to-end
-- [ ] Review with human before proceeding
+- [ ] Tests pass: `pnpm eval:smoke` (relevant subset)
+- [ ] Build succeeds: `pnpm build`
+- [ ] Core data layer works for test cases
 
----
+## Phase 2: Translation Layer
 
-## Phase 2: Core Features (Tasks 4-6)
+### Task 3: Create provider translation interfaces
+- **Description**: Define TypeScript interfaces that map provider-agnostic test cases to each provider's API format
+- **Acceptance criteria**:
+  - [ ] Interface for Gemini translation
+  - [ ] Interface for OpenAI translation
+  - [ ] Interface for Custom model translation
+  - [ ] All interfaces conform to a common base type
+- **Dependencies**: Task 1
+- **Files likely touched**: `src/lib/api.ts`, new file `src/lib/provider-translations.ts`
+- **Estimated scope**: S (1-2 files)
 
-### Task 4: LLM Output Sanitization — XSS Prevention Integration
-**Description:** Integrate the `sanitizeLLMOutput()` function documented in ARCHITECTURE.md into the chat API response pipeline. Ensure all Gemini API responses pass through the sanitizer before reaching the client.
+### Task 4: Implement Gemini translation
+- **Description**: Implement the translation layer for Gemini's API format (gemini-4-hydrogen model)
+- **Acceptance criteria**:
+  - [ ] Can translate provider-agnostic test case to Gemini `generateContent` params
+  - [ ] Output matches expected Gemini format
+  - [ ] Translation handles required fields and omits non-applicable fields
+- **Dependencies**: Task 3
+- **Files likely touched**: `src/lib/provider-translations.ts`
+- **Estimated scope**: S (1 file)
 
-**Acceptance criteria:**
-- [ ] `sanitizeLLMOutput()` called on all Gemini API response `text` values
-- [ ] HTML tags stripped, special characters encoded (`&`, `<`, `>`, `"`, `'`, `\`)
-- [ ] `<script>` blocks removed from output
-- [ ] Test verifies sanitized output contains no raw HTML for injection prompts
-- [ ] Non-Gemini vendor responses (openai, anthropic, custom) also pass through sanitizer
-- [ ] Build passes; lint passes
+### Task 5: Implement OpenAI translation
+- **Description**: Implement the translation layer for OpenAI's Chat Completions API format
+- **Acceptance criteria**:
+  - [ ] Can translate provider-agnostic test case to OpenAI `chat/completions` params
+  - [ ] Output matches expected format: `{model, messages: [...], max_tokens, temperature}`
+  - [ ] Handles `max_completion_tokens` if specified
+- **Dependencies**: Task 3
+- **Files likely touched**: `src/lib/provider-translations.ts`
+- **Estimated scope**: S (1 file)
 
-**Dependencies:** Task 3 (validation completeness)
+### Task 6: Implement Custom/Local model translation
+- **Description**: Implement translation for custom models (Ollama, local APIs, etc.)
+- **Acceptance criteria**:
+  - [ ] Uses base URL and model from test case config
+  - [ ] Constructs proper API request format
+  - [ ] Handles optional API key if configured
+- **Dependencies**: Task 3
+- **Files likely touched**: `src/lib/provider-translations.ts`
+- **Estimated scope**: S (1 file)
 
-**Files likely touched:**
-- `server.ts` (enhance chat route response pipeline)
+## Checkpoint: Translation Layer
+- [ ] All three provider translations work correctly
+- [ ] Build succeeds: `pnpm build`
+- [ ] Unit tests for translation functions pass
 
-**Estimated scope:** S (1 file, ~20-30 lines added)
+## Phase 3: Sandbox Integration
 
----
+### Task 7: Add provider selection to sandbox UI
+- **Description**: Update the sandbox view to allow selecting from supported providers (Gemini, OpenAI, Custom)
+- **Acceptance criteria**:
+  - [ ] UI dropdown shows: Gemini, OpenAI, Custom
+  - [ ] Selecting a provider updates the API configuration displayed
+  - [ ] Existing sandbox functionality preserved for Gemini
+- **Dependencies**: Tasks 3-6
+- **Files likely touched**: `src/components/BuilderSandboxView.tsx`, `src/components/NoCodeCreatorView.tsx`
+- **Estimated scope**: M (2-3 files)
 
-### Task 5: Rate Limiting Configuration — Documented Settings
-**Description:** Configure the express-rate-limit middleware with the documented settings (100 req/15min global, 10 auth attempts/15min). Ensure rate limit headers are returned and 429 response body matches specification.
+### Task 8: Implement multi-provider test case execution
+- **Description**: Modify the evaluation worker to execute test cases using the selected provider's translation layer
+- **Acceptance criteria**:
+  - [ ] Worker can execute a test case with Gemini provider
+  - [ ] Worker can execute a test case with OpenAI provider
+  - [ ] Worker can execute a test case with Custom provider
+  - [ ] Results are captured consistently regardless of provider
+- **Dependencies**: Tasks 3-6, Task 7
+- **Files likely touched**: Backend worker, `src/lib/databaseService.ts`
+- **Estimated scope**: M (2-3 files)
 
-**Acceptance criteria:**
-- [ ] Global limiter: 100 requests per 15 minutes per IP
-- [ ] Auth endpoint limiter: 10 attempts per 15 minutes per IP (applied to `/api/auth/` prefix)
-- [ ] Both middleware return `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` headers
-- [ ] 429 response body: `{ error: 'Too many requests, please try again later.' }`
-- [ ] Multi-instance note documented (Redis recommended for production)
-- [ ] Load test verifies rate limits enforced per IP
+### Task 9: Add provider comparison view
+- **Description**: UI view that runs the same test case across multiple providers and displays side-by-side results
+- **Acceptance criteria**:
+  - [ ] UI allows selecting a test case and 2-3 providers
+  - [ ] Runs evaluations in parallel or sequence
+  - [ ] Displays: response text, latency, provider, model name
+  - [ ] Results can be compared for differences
+- **Dependencies**: Task 8, Task 1 (test case format)
+- **Files likely touched**: New component or page, API routes
+- **Estimated scope**: L (3-5 files)
 
-**Dependencies:** Task 3 (validation completeness)
+## Checkpoint: Sandbox Integration
+- [ ] End-to-end flow: select provider → execute test case → display results works
+- [ ] All existing tests pass
+- [ ] Manual testing: can create, select, and run test cases with different providers
 
-**Files likely touched:**
-- `server.ts` (enhance/verify rate limiter configuration)
+## Phase 4: Polish
 
-**Estimated scope:** S (1 file, ~20-30 lines configured)
+### Task 10: Add error handling and user feedback
+- **Description**: Handle translation errors, API errors, and display meaningful messages to users
+- **Acceptance criteria**:
+  - [ ] API errors shown with readable messages
+  - [ ] Translation errors (format mismatches) shown clearly
+  - [ ] User can retry after error
+- **Dependencies**: Tasks 3-9
+- **Files likely touched**: Error boundaries, UI components
+- **Estimated scope**: S (1-2 files)
 
----
-
-### Task 6: Data Classification Validation in API Routes
-**Description:** Add per-field data classification validation in API routes, ensuring that PII and sensitive fields are handled according to the DATABASE_MODEL.md classifications. Add middleware that validates field-level handling rules.
-
-**Acceptance criteria:**
-- [ ] `email` and `uid` fields marked as PII; access checked against authenticated `uid`
-- [ ] `prompt` and `expectedAssertion` in testCases marked SENSITIVE; redaction in user-facing errors
-- [ ] `systemInstruction` and `fuzzSessions.turns.attackerPrompt` marked HIGH_SENSITIVITY; never logged in plaintext
-- [ ] Non-sensitive fields (`title`, `category`, `version`, `summary`) unrestricted
-- [ ] Validation errors return 422 with field-specific details
-- [ ] Build passes; lint passes
-
-**Dependencies:** Task 3 (validation completeness)
-
-**Files likely touched:**
-- `server.ts` (add classification middleware)
-- `src/lib/firebase.ts` (if uid-based checks needed)
-
-**Estimated scope:** M (2 files, ~40-60 lines added)
-
----
-
-## Checkpoint: Core Features
-- [ ] End-to-end flow works (chat → sanitized response, auth → validated input)
-- [ ] Rate limiting active on auth endpoints
-- [ ] Audit logs structured JSON format verified
-- [ ] Review with human before proceeding
-
----
-
-## Phase 3: Polish (Tasks 7-8)
-
-### Task 7: Destructive Path Operations — Ownership Evidence Pattern
-**Description:** Implement the "Destructive operations on derived paths" pattern documented in ARCHITECTURE.md Section 12 and DATABASE_MODEL.md Section 3. If any file/upload/overwrite features are added, ensure the 3-check pattern is in place. For now, add the pattern infrastructure and documentation.
-
-**Acceptance criteria:**
-- [ ] Infrastructure code for 3-check pattern (allowlisted root, minimum depth below root, ownership evidence) ready
-- [ ] Pattern documented in code comments for future file operation features
-- [ ] No file operations currently enabled (safe default)
-- [ ] Code review confirms pattern would prevent path traversal attacks
-
-**Dependencies:** Task 3 (validation completeness)
-
-**Files likely touched:**
-- `src/security/destructivePaths.ts` (new file, infrastructure only)
-- `server.ts` (import and reference pattern)
-
-**Estimated scope:** S (1 file, ~30-40 lines infrastructure + comments)
-
----
-
-### Task 8: Personal Data Retention & Deletion Paths
-**Description:** Implement the retention TTLs and deletion/exporet paths documented in ARCHITECTURE.md Section 12 and DATABASE_MODEL.md Section 4. Add background pruning logic and ensure deletion requests work end-to-end including backups/caches/analytics copies.
-
-**Acceptance criteria:**
-- [ ] `evalRuns` pruning logic: documents older than 90 days flagged for review
-- [ ] `fuzzSessions` auto-archive after 30 days (status changed to `archived`)
-- [ ] `users` profile data: 30 days after account deletion, profile expunged from backups
-- [ ] Export functions for all 7 collections with proper redaction of sensitive fields
-- [ ] Unit tests verify export includes correct fields and redacts sensitive ones
-- [ ] Build passes; lint passes
-
-**Dependencies:** Task 3 (validation completeness), Task 2 (audit logging structure)
-
-**Files likely touched:**
-- `src/services/retention.service.ts` (new file)
-- `src/lib/firebase.ts` (export enhancements)
-
-**Estimated scope:** M (2-3 files, ~80-120 lines added)
-
----
+### Task 11: Update documentation and examples
+- **Description**: Add examples of provider-agnostic test cases and translation usage
+- **Acceptance criteria**:
+  - [ ] Documentation explains test case schema
+  - [ ] Documentation shows translation examples for each provider
+  - [ ] Documentation includes "migration" guide from Gemini-only to multi-model
+- **Dependencies**: Tasks 1-9
+- **Files likely touched**: `docs/`, inline JSDoc comments
+- **Estimated scope**: S (1 file)
 
 ## Checkpoint: Complete
 - [ ] All acceptance criteria met
-- [ ] All tests pass
-- [ ] Build succeeds
-- [ ] Ready for security review
+- [ ] `pnpm lint` passes
+- [ ] `pnpm build` passes
+- [ ] Ready for review
 
----
+## Checkpoints
+- [ ] **After Phase 1 (Tasks 1-2)**: Foundation data layer works, can store/retrieve test cases
+- [ ] **After Phase 2 (Tasks 3-6)**: Translation layer supports 3 providers, unit tests pass
+- [ ] **After Phase 3 (Tasks 7-9)**: End-to-end sandbox with provider selection works
+- [ ] **Final (All tasks)**: Full plan complete, ready for review
 
 ## Risks and Mitigations
-
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Rate limiter config drift between dev/prod | Medium | Document in README; back with Redis for multi-instance; verify with load test |
-| Audit log performance impact on high traffic | Medium | Batched logging; async forwarding; performance benchmark before production |
-| Security rules too restrictive, blocking legitimate ops | Medium | Test thoroughly in Firebase simulator; role-based rule sets; iterative refinement |
-| LLM output sanitization misses edge case | High | Test with diverse injection prompts; maintain allowlist approach; review OWASP LLM05 annually |
-| Data deletion misses backup/copy stores | High | Design schema for erasability from start; track all data copies; test deletion end-to-end |
-
----
+| Provider format differences are greater than expected | Medium | Start with 2 providers, add third after validation; design schema to be deliberately minimal |
+| Translation layer becomes too complex | Medium | Keep schema minimal; each translation function should be < 50 lines; add complexity only if needed |
+| UI becomes cluttered with provider options | Low | Start with Gemini default, add selector opt-in; comparison view as separate feature |
+| Existing Gemini-only users break | Low | Maintain Gemini as default; new provider selection is opt-in; backward compatible |
 
 ## Open Questions
+- What minimal test case fields are needed to evaluate quality across providers?
+- How should API keys be handled for custom models in the sandbox?
+- What is the acceptable latency overhead for provider translation?
 
-- [ ] Should rate limiting be configurable via environment variables for different deployment tiers?
-- [ ] Should audit logs be forwarded to a cloud logging service in production, or console-only?
-- [ ] Should the `fuzzSessions.attackerPrompt` field be included in public export profiles, or always redacted?
-- [ ] What is the exact TTL for `skills` collection — permanent versioning or time-limited?
-
----
-*Task list tracked in `tasks/todo.md`. All tasks have acceptance criteria and verification steps per the planning-and-task-breakdown skill.*
+## Task Dependencies Summary
+```
+Task 1 → Task 2 → Task 3 → Task 4
+     ↘     ↘     ↘
+      Task 5 → Task 6
+```
+```
+Task 3-6 → Task 7 → Task 8 → Task 9
+```
+```
+Task 1-9 → Task 10 → Task 11
+```

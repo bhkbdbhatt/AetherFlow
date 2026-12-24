@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { api } from '../lib/api';
 import { Terminal, Send, Bot, User, FileCode, Check, RefreshCw, Sparkles, Cpu } from 'lucide-react';
 
 import { providerNames, type ProviderOption, type ChatVendor } from '../types';
+import { translateToGemini, translateToOpenAI, translateToCustom } from '../lib/provider-translations';
 
 const skills = Object.entries(import.meta.glob<string>(['../../AGENTS.md','../../.agents/skills/*/SKILL.md'],
   {eager:true,query:'?raw',import:'default'})).map(([filename,content])=>({
@@ -16,7 +17,7 @@ interface ChatMessage {
   source?:string;
 }
 
-export const BuilderSandboxView: React.FC<ProviderOption> = ({ model,vendor,configured }) => {
+export const BuilderSandboxView: React.FC<ProviderOption> = ({ model: propModel, vendor: propVendor, configured }) => {
   const [selectedSkillIndex, setSelectedSkillIndex] = useState(0);
   const [systemInstruction, setSystemInstruction] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -24,6 +25,13 @@ export const BuilderSandboxView: React.FC<ProviderOption> = ({ model,vendor,conf
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [selectedVendor, setSelectedVendor] = useState<ChatVendor>('gemini');
+  const [vendor, setVendor] = useState<ChatVendor>('gemini');
+
+  useEffect(() => {
+    setVendor(propVendor);
+    setSelectedVendor(propVendor);
+  }, [propVendor]);
 
   // Adversarial Fuzzing Agent state
   const [sandboxTab, setSandboxTab] = useState<'chat' | 'fuzzer'>('chat');
@@ -46,7 +54,7 @@ export const BuilderSandboxView: React.FC<ProviderOption> = ({ model,vendor,conf
     setError('');
     setFuzzResult(null);
     try {
-      setFuzzResult(await api<NonNullable<typeof fuzzResult>>('fuzz/run',{systemInstruction,vendor}));
+      setFuzzResult(await api<NonNullable<typeof fuzzResult>>('fuzz/run',{systemInstruction,selectedVendor}));
     } catch (err) {
       setFuzzResult(null);
       setError(err instanceof Error ? err.message : 'Unable to run probes.');
@@ -67,7 +75,7 @@ export const BuilderSandboxView: React.FC<ProviderOption> = ({ model,vendor,conf
     setError('');
 
     try {
-      const data = await api<{text:string;model:string;vendor:ChatVendor}>('chat',{message:userText,systemInstruction,vendor});
+      const data = await api<{text:string;model:string;vendor:ChatVendor}>('chat',{message:userText,systemInstruction,selectedVendor});
       const assistantTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       setMessages((prev) => [
@@ -85,6 +93,12 @@ export const BuilderSandboxView: React.FC<ProviderOption> = ({ model,vendor,conf
       setIsLoading(false);
     }
   };
+
+  const vendorOptions = [
+    { value: 'gemini' as ChatVendor, label: 'Gemini' },
+    { value: 'openai' as ChatVendor, label: 'OpenAI' },
+    { value: 'custom' as ChatVendor, label: 'Custom' },
+  ];
 
   const currentSkill = skills[selectedSkillIndex];
 
@@ -211,7 +225,7 @@ export const BuilderSandboxView: React.FC<ProviderOption> = ({ model,vendor,conf
               <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Model ID / Version</label>
               <input
                 type="text"
-                value={model}
+                value={propModel}
                 readOnly
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
               />
@@ -223,10 +237,29 @@ export const BuilderSandboxView: React.FC<ProviderOption> = ({ model,vendor,conf
             <input
               type="text"
               value={systemInstruction}
-              placeholder="Describe your assistant’s behavior"
+              placeholder="Describe your assistant's behavior"
               onChange={(e) => setSystemInstruction(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
             />
+          </div>
+
+          <div className="py-2 border-b border-slate-800 space-y-1">
+            <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Chatbot Vendor</label>
+            <div className="flex bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
+              {vendorOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => setSelectedVendor(opt.value)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                    selectedVendor === opt.value
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {sandboxTab === 'chat' ? (

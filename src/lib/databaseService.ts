@@ -5,6 +5,7 @@ import { collection, addDoc, getDocs, doc, getDoc, setDoc, query, orderBy, limit
 import { auth, googleProvider, githubProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from './firebase';
 import type { User } from './firebase';
 import type { TestCase } from '../types';
+import type { SandboxTestCase } from '../types';
 import type { UserRole } from '../types';
 
 // ===== Authentication =====
@@ -32,6 +33,16 @@ export const getTestCase = async (id: string): Promise<any | null> => { const rd
 export const queryTestCases = async (c: any, s: any, n = 50): Promise<any[]> => { const col = collection(db, 'testCases'); let q = query(col, orderBy('createdAt', 'desc')); if (c) q = query(q, where('category', '==', c)); if (s) q = query(q, where('severity', '==', s)); q = query(q, limit(n)); const snap = await getDocs(q); return snap.docs.map(d => { const dt = d.data(); return { id: d.id, ...dt } }) }
 export const updateTestCase = async (id: string, d: any): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const rd = doc(db, 'testCases', id); const s = await getDoc(rd); if (s?.data) { const ex = s.data(); await setDoc(rd, { ...ex, ...d, updatedAt: new Date().toISOString() }, { merge: true }) } }
 export const deleteTestCase = async (id: string): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); await deleteDoc(doc(db, 'testCases', id)) }
+
+// ===== Sandbox Test Cases =====
+
+// ===== Sandbox Test Cases =====
+
+export const createSandboxTestCase = async (d: SandboxTestCase): Promise<string> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const n = new Date().toISOString(); const t = { ...d, id: '', ownerId: u, createdAt: n, updatedAt: n }; const dc = await addDoc(collection(db, 'sandboxTestCases'), t); return dc.id }
+export const getSandboxTestCase = async (id: string): Promise<SandboxTestCase | null> => { const rd = doc(db, 'sandboxTestCases', id); const s = await getDoc(rd); if (s?.data) { const d = s.data() as SandboxTestCase; return { ...d, id: d.id } } return null }
+export const querySandboxTestCases = async (c: any, s: any, n = 50): Promise<SandboxTestCase[]> => { const col = collection(db, 'sandboxTestCases'); let q = query(col, orderBy('createdAt', 'desc')); if (c) q = query(q, where('model', '==', c)); if (s) q = query(q, where('severity', '==', s)); q = query(q, limit(n)); const snap = await getDocs(q); return snap.docs.map(d => { const dt = d.data() as SandboxTestCase; return { ...dt, id: d.id } }) as SandboxTestCase[] }
+export const updateSandboxTestCase = async (id: string, d: Partial<SandboxTestCase>): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); const rd = doc(db, 'sandboxTestCases', id); const s = await getDoc(rd); if (s?.data) { await setDoc(rd, { ...s.data(), ...d, updatedAt: new Date().toISOString() }, { merge: true }) } }
+export const deleteSandboxTestCase = async (id: string): Promise<void> => { const u = getCurrentUid(); if (!u) throw new Error('Auth required'); await deleteDoc(doc(db, 'sandboxTestCases', id)) }
 
 // ===== Eval Runs =====
 
@@ -116,6 +127,7 @@ export default {
   signInWithGoogle, signInWithGitHub, signInWithEmail, signUpWithEmail, signOutUser,
   createUserProfile, getUserProfile,
   createTestCase, getTestCase, queryTestCases, updateTestCase, deleteTestCase,
+  createSandboxTestCase, getSandboxTestCase, querySandboxTestCases, updateSandboxTestCase, deleteSandboxTestCase,
   getEvalRun, getLatestEvalRun, queryEvalRunsByUser,
   createRubric, getRubric, getRubricsByOwner, updateRubric, deleteRubric,
   getEvalRunWithRubric,
